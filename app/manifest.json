@@ -1,6 +1,6 @@
 {
-  "name": "Corbella Balance (prueba)",
-  "short_name": "CB Prueba",
+  "name": "Corbella Balance",
+  "short_name": "CB Balance",
   "description": "Tu plataforma de coaching nutricional y entrenamiento",
   "start_url": "/app/",
   "scope": "/app/",
