@@ -1,0 +1,2 @@
+# GitHub Pages omite las carpetas con punto; Android necesita leer /.well-known/assetlinks.json
+include: [".well-known"]
