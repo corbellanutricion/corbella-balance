@@ -14,9 +14,12 @@ rm -f app/bundle/minify.sh
 
 # La app vive en /app/, no en /APP-CORBELLA-BALANCE-/
 sed -i 's#/APP-CORBELLA-BALANCE-/#/app/#g' app/manifest.json
+# Nombre con el que se instala (lo eligió Azael)
+sed -i 's/"short_name": "[^"]*"/"short_name": "Corbella Balance"/' app/manifest.json
+sed -i 's/content="CB Balance"/content="Corbella Balance"/' app/index.html
 # Mientras se prueba, fuera de Google
 sed -i '0,/<head>/s//<head>\n  <meta name="robots" content="noindex,nofollow">/' app/index.html
 
 grep -q '"start_url": "/app/"' app/manifest.json && grep -q '"scope": "/app/"' app/manifest.json || { echo "ERROR: manifest"; exit 1; }
-grep -q 'noindex' app/index.html || { echo "ERROR: index.html"; exit 1; }
+grep -q 'noindex' app/index.html && grep -q 'app-title" content="Corbella Balance"' app/index.html && grep -q '"short_name": "Corbella Balance"' app/manifest.json || { echo "ERROR: index.html"; exit 1; }
 echo "Copiado $(git -C "$SRC" rev-parse --short "$REF") a app/"
