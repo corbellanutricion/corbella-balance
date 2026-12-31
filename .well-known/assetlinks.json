@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.corbellabalance.app",
+      "sha256_cert_fingerprints": [
+        "68:19:35:C1:24:0B:05:8B:09:A9:23:25:C6:B1:C7:82:5B:59:DF:4F:CE:71:94:19:41:30:D9:4A:49:4C:6E:55"
+      ]
+    }
+  }
+]
