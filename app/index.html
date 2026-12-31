@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8">
+  <title>Corbella Balance</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10B981">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CB Prueba">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="corbella-icon-192.png">
+  <script>
+    if ('serviceWorker' in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(r => { console.log('SW registrado:', r.scope); window.__cbSwReg = r; })
+          .catch(e => console.warn('SW no disponible:', e));
+      });
+      // El Service Worker baja una versión nueva en segundo plano y la activa
+      // de inmediato (self.skipWaiting()+clients.claim() en sw.js), pero la
+      // página sigue corriendo el JS VIEJO que ya tenía cargado en memoria --
+      // antes, para que un arreglo de verdad llegara, había que cerrar y
+      // volver a abrir la app DOS veces, y si nadie avisaba de eso, un
+      // paciente se quedaba viendo el bug "arreglado" para siempre. Ahora,
+      // si ya hay una versión nueva lista Y la persona estuvo un rato con la
+      // app en segundo plano (más de 10s -- la señal de que de verdad "salió
+      // y entró", no solo un vistazo rápido a otra app), recargamos solos al
+      // volver, sin pedirle nada a nadie.
+      // Los navegadores solo buscan una versión nueva al abrir/recargar la página, así que una pestaña
+      // que se queda abierta todo el día (el panel del coach) nunca se enteraba. Aquí se lo pedimos
+      // nosotros: al salir de la app y cada hora. Nunca debe causar un error (todo en try/catch).
+      function cbCheckUpdate() {
+        try { if (window.__cbSwReg) window.__cbSwReg.update().catch(() => {}); } catch (e) {}
+      }
+      setInterval(cbCheckUpdate, 60 * 60 * 1000);
+      // "Hoy" se calcula UNA vez al abrir (CB.TODAY). Si el paciente deja la app en segundo plano
+      // y regresa al día siguiente, seguía viendo y registrando comidas, peso y hábitos en la
+      // fecha de ayer. Solo pacientes (el coach podría perder un plan a medio editar), solo con
+      // señal, y nunca a media sesión de entrenamiento.
+      function cbDayChanged() {
+        try {
+          if (!window.CB || !navigator.onLine || localStorage.getItem('cb_last_role') !== 'patient') return false;
+          const d = new Date();
+          const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+          if (today === window.CB.TODAY) return false;
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.indexOf('cb_active_session_') === 0) {
+              const s = JSON.parse(localStorage.getItem(k) || 'null');
+              if (s && s.savedAt && Date.now() - s.savedAt < 3 * 60 * 60 * 1000) return false;
+            }
+          }
+          return true;
+        } catch (e) { return false; }
+      }
+      let cbUpdateReady = false;
+      let cbHiddenSince = null;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return; // primera instalación -- nada que recargar
+        cbUpdateReady = true;
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          cbHiddenSince = Date.now();
+          cbCheckUpdate(); // al salir de la app, buscar versión nueva: para cuando regrese ya estará lista
+        } else if (cbUpdateReady && cbHiddenSince && Date.now() - cbHiddenSince > 10000) {
+          location.reload();
+        } else if (cbDayChanged()) {
+          location.reload();
+        }
+      });
+    }
+  </script>
+  
+  <noscript>
+    
+    <div style="position:fixed;bottom:12px;left:12px;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:#999;background:rgba(255,255,255,0.9);padding:6px 12px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,0.08);z-index:10000;">
+      This page requires JavaScript to display.
+    </div>
+  </noscript>
+  <script src="supabase.js"></script>
+  <!-- Antes: <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+       Se cambió a un archivo local porque esa carga bloqueaba TODA la página
+       (pantalla en blanco) si unpkg.com estaba lento/bloqueado en la red del
+       paciente. Con el archivo local ya no depende de ningún servidor externo. -->
+  <script>
+    // ====== CORBELLA BALANCE · Conexión a Supabase ======
+    // 1) Project URL (Supabase -> Project Settings -> Data API)
+    window.CB_SUPABASE_URL = 'https://uzldrfsejsaqtjmkyyff.supabase.co';
+    // 2) Clave "Publishable key" (NUNCA la "Secret key")
+    window.CB_SUPABASE_KEY = 'sb_publishable_bwTysOo-bqllO5O8yseHfQ_VgUguBlJ';
+    window.CB_SUPA = window.supabase.createClient(window.CB_SUPABASE_URL, window.CB_SUPABASE_KEY);
+
+    // Si el paciente registró un entrenamiento sin señal, queda guardado en su teléfono
+    // (CBS.saveWorkoutSession) y se manda solo en cuanto haya conexión otra vez — sin que
+    // tenga que hacer nada ni volver a capturar sus series.
+    window.addEventListener('online', () => {
+      if (window.CBS && window.CBS.syncPendingWorkoutSessions) window.CBS.syncPendingWorkoutSessions();
+      if (window.CBS && window.CBS.syncPendingMealLogs) window.CBS.syncPendingMealLogs();
+    });
+    window.addEventListener('load', () => {
+      // Por si quedó algo pendiente de una sesión anterior y la app ya abrió con señal.
+      setTimeout(() => {
+        if (window.CBS && window.CBS.syncPendingWorkoutSessions) window.CBS.syncPendingWorkoutSessions();
+        if (window.CBS && window.CBS.syncPendingMealLogs) window.CBS.syncPendingMealLogs();
+      }, 2000);
+    });
+
+    // ====== Notificaciones push ======
+    // Llave pública VAPID — es seguro que esté visible en el navegador (a diferencia de la
+    // privada, que solo vive en la Edge Function que manda las notificaciones).
+    window.CB_VAPID_PUBLIC_KEY = 'BKwMksK6eRDFcokPFCN7NOH4ronPbWuOOyQhIKf3ZTRaoG05TMoqb78dvZwCs5YSB21hSMbrixmf9WJvEjvHXJ8';
+    function cbUrlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+      return outputArray;
+    }
+
+    // El "sort" de program_exercises se reindexa por separado dentro de cada sección
+    // (calentamiento/principal/enfriamiento) al reordenar o agregar en bloque, así que para
+    // listar los ejercicios de un día en el orden correcto hay que ordenar primero por sección
+    // y solo luego por "sort" -- ver _buildProgramTree más abajo.
+    const SECTION_ORDER = { calentamiento: 0, principal: 1, enfriamiento: 2 };
+
+    // Orden real de los bloques de sesión C1-C7 (ver "Componentes de la sesión" en el
+    // bundle, SESSION_BLOCK_OF_PILLAR) -- se usa SOLO para decidir dónde insertar un
+    // ejercicio nuevo del bloque principal (ver saveProgramExercise), no para reordenar
+    // nada ya existente. Un pilar fuera de esta lista (ej. 'hipertrofia', o null) no
+    // tiene bloque -- se sigue mandando al final como siempre.
+    const PILLAR_BLOCK_RANK = {
+      calidad_tejido: 1,
+      activacion: 2, core: 2, balance: 2,
+      movilidad: 3,
+      pliometria: 4, balisticos: 4,
+      potencia: 5, fuerza: 5, accesorios: 5,
+      sistemas_energeticos: 6,
+      recuperacion: 7, estiramientos: 7
+    };
+
+    // ====== Módulo 2 · Clientes (helpers sobre Supabase) ======
+    window.CBS = {
+      // El cliente de Supabase (postgrest-js) NO lanza una excepción cuando el fetch interno
+      // falla por mala señal/timeout: atrapa ese error y lo devuelve como un {error} normal,
+      // con message tipo "TypeError: Failed to fetch". Así que una falla de red real puede
+      // llegar como resultado devuelto, no solo como throw -- hay que detectarla en ambos casos
+      // para que el guardado offline-local (saveWorkoutSession/logMeal) sí se active.
+      _isNetworkError(message) {
+        return typeof message === 'string' && /load failed|failed to fetch|networkerror|network request failed/i.test(message);
+      },
+      async listPatients(coachId) {
+        const { data, error } = await window.CB_SUPA.from('patients')
+          .select('id, sex, birth_date, height_cm, weight_kg, goal, activity_level, status, start_date, notes, services, modality, clinical_record_requested_at, clinical_record_submitted_at, food_photo_ai_enabled, profiles!patients_id_fkey(full_name, email)')
+          .eq('coach_id', coachId)
+          .order('start_date', { ascending: false });
+        if (error) { console.error(error); return []; }
+        return (data || []).map(p => ({ ...p, name: (p.profiles && p.profiles.full_name) || '(sin nombre)', email: (p.profiles && p.profiles.email) || '' }));
+      },
+      // Cuentas autogestionadas que se registraron solas y están esperando tu aprobación
+      // (típicamente: ya pagaron por fuera y falta que tú lo confirmes).
+      async listPendingSelfManaged(coachId) {
+        const { data, error } = await window.CB_SUPA.from('patients')
+          .select('id, start_date, account_mode, sex, birth_date, height_cm, weight_kg, goal, activity_level, profiles!patients_id_fkey(full_name, email)')
+          .eq('coach_id', coachId).in('account_mode', ['self_managed', 'coached']).eq('approval_status', 'pending')
+          .order('start_date', { ascending: false });
+        if (error) return [];
+        return (data || []).map(p => ({
+          id: p.id, start_date: p.start_date, account_mode: p.account_mode,
+          sex: p.sex, birth_date: p.birth_date, height_cm: p.height_cm, weight_kg: p.weight_kg,
+          goal: p.goal, activity_level: p.activity_level,
+          name: (p.profiles && p.profiles.full_name) || '(sin nombre)', email: (p.profiles && p.profiles.email) || ''
+        }));
+      },
+      async approveSelfManaged(patientId) {
+        const { error } = await window.CB_SUPA.from('patients').update({ approval_status: 'approved' }).eq('id', patientId);
+        return { error: error ? error.message : null };
+      },
+      async rejectSelfManaged(patientId) {
+        const { error } = await window.CB_SUPA.from('patients').delete().eq('id', patientId);
+        return { error: error ? error.message : null };
+      },
+      async weeklyActivitySummary(coachId, fromDate) {
+        const [s, c, n] = await Promise.all([
+          window.CB_SUPA.from('workout_logs').select('patient_id').eq('coach_id', coachId).gte('date', fromDate),
+          window.CB_SUPA.from('checkins').select('patient_id').eq('coach_id', coachId).gte('week_date', fromDate),
+          window.CB_SUPA.from('nutrition_logs').select('patient_id').eq('coach_id', coachId).gte('date', fromDate),
+        ]);
+        return {
+          trainedIds: new Set((s.data || []).map(r => r.patient_id)),
+          checkinIds: new Set((c.data || []).map(r => r.patient_id)),
+          nutritionIds: new Set((n.data || []).map(r => r.patient_id)),
+        };
+      },
+      async countRecentSessions(coachId, sinceDateISO) {
+        const { count, error } = await window.CB_SUPA.from('workout_logs').select('id', { count: 'exact', head: true }).eq('coach_id', coachId).gte('date', sinceDateISO);
+        return error ? 0 : (count || 0);
+      },
+      async listAllSessionsByCoach(coachId) {
+        // De 1000 en 1000: la base nunca entrega más de 1000 filas por consulta, y sin paginar
+        // el conteo de sesiones se quedaba corto en cuanto se pasaba de ahí.
+        let all = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await window.CB_SUPA.from('workout_logs').select('patient_id, date').eq('coach_id', coachId).order('id').range(from, from + 999);
+          if (error) return all;
+          all = all.concat(data || []);
+          if (!data || data.length < 1000) return all;
+        }
+      },
+      async findPatientProfileByEmail(email) {
+        const clean = (email || '').trim().toLowerCase();
+        const { data, error } = await window.CB_SUPA.from('profiles').select('id, full_name, email, role').eq('email', clean).maybeSingle();
+        if (error || !data) return { error: 'Paciente no encontrado: no existe cuenta con ese correo.' };
+        if (data.role !== 'patient') return { error: 'Esa cuenta no está marcada como paciente.' };
+        const { data: existing } = await window.CB_SUPA.from('patients').select('id').eq('id', data.id).maybeSingle();
+        if (existing) return { error: 'Esa persona ya está vinculada como tu paciente.' };
+        return { profile: data };
+      },
+      async createPatient(profileId, coachId, ficha) {
+        const { error } = await window.CB_SUPA.from('patients').insert({ id: profileId, coach_id: coachId, ...ficha });
+        return { error: error ? error.message : null };
+      },
+      async setPatientName(profileId, fullName) {
+        if (!fullName) return { error: null };
+        const { error } = await window.CB_SUPA.from('profiles').update({ full_name: fullName }).eq('id', profileId);
+        return { error: error ? error.message : null };
+      },
+      async updatePatient(id, ficha) {
+        const { error } = await window.CB_SUPA.from('patients').update(ficha).eq('id', id);
+        return { error: error ? error.message : null };
+      },
+      async deletePatient(id) {
+        const { error } = await window.CB_SUPA.from('patients').delete().eq('id', id);
+        return { error: error ? error.message : null };
+      },
+      _newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); },
+
+      // ====== Módulo · Facturación (seguimiento manual de pagos, sin cobro dentro de la app) ======
+      _addMonthsISO(iso, months) {
+        const d = new Date(iso + 'T12:00:00');
+        d.setMonth(d.getMonth() + months);
+        return d.toISOString().slice(0, 10);
+      },
+      // Lista a TODOS los pacientes del coach con su estatus de facturación (para la pantalla
+      // global "Facturación"). Un paciente sin fila en patient_billing sale con todo en null
+      // ("sin configurar"), no congelado -- así no se bloquea a nadie por no haber migrado datos.
+      async listBilling(coachId) {
+        const { data: patients, error } = await window.CB_SUPA.from('patients')
+          .select('id, status, profiles!patients_id_fkey(full_name, email)')
+          .eq('coach_id', coachId);
+        if (error) { console.error(error); return []; }
+        const { data: billing } = await window.CB_SUPA.from('patient_billing').select('*');
+        const byId = {};
+        (billing || []).forEach(b => { byId[b.patient_id] = b; });
+        return (patients || []).map(p => {
+          const b = byId[p.id] || null;
+          return {
+            id: p.id,
+            status: p.status,
+            name: (p.profiles && p.profiles.full_name) || '(sin nombre)',
+            email: (p.profiles && p.profiles.email) || '',
+            frequency: b ? b.frequency : null,
+            amount: b ? b.amount : null,
+            last_payment_date: b ? b.last_payment_date : null,
+            next_due_date: b ? b.next_due_date : null,
+            manual_freeze: b ? !!b.manual_freeze : false
+          };
+        });
+      },
+      // Congela o descongela a un paciente de inmediato, sin importar su fecha de
+      // vencimiento -- para alguien que nunca ha pagado o que el coach quiere suspender.
+      async setManualFreeze(patientId, frozen) {
+        const { error } = await window.CB_SUPA.from('patient_billing')
+          .upsert({ patient_id: patientId, manual_freeze: frozen }, { onConflict: 'patient_id' });
+        if (!error) await this._logBillingEvent(patientId, frozen ? 'freeze' : 'unfreeze');
+        return { error: error ? error.message : null };
+      },
+      // El propio paciente la usa para saber si está congelado -- RLS solo le deja leer su fila.
+      async getBillingStatus(patientId) {
+        const { data, error } = await window.CB_SUPA.from('patient_billing').select('*').eq('patient_id', patientId).maybeSingle();
+        return error ? null : data;
+      },
+      // Bitácora de facturación -- antes, si el coach creía haber descongelado
+      // a alguien y en realidad no se guardó, no había forma de saberlo desde
+      // la app (había que revisar directo en la base de datos, ver caso Edith
+      // 2026-12-29). No se avisa al paciente si esto falla -- es solo un
+      // registro informativo, nunca debe bloquear la acción real.
+      async _logBillingEvent(patientId, eventType, detail) {
+        try {
+          await window.CB_SUPA.from('patient_billing_events')
+            .insert({ patient_id: patientId, event_type: eventType, detail: detail || null });
+        } catch (e) { console.warn('No se pudo registrar el historial de facturación', e); }
+      },
+      async listBillingEvents(patientId) {
+        const { data, error } = await window.CB_SUPA.from('patient_billing_events')
+          .select('*').eq('patient_id', patientId).order('created_at', { ascending: false });
+        return error ? [] : data;
+      },
+      // El coach configura/actualiza la frecuencia y el monto de un paciente (sin registrar pago).
+      async setBillingPlan(patientId, frequency, amount) {
+        const { error } = await window.CB_SUPA.from('patient_billing')
+          .upsert({ patient_id: patientId, frequency, amount }, { onConflict: 'patient_id' });
+        return { error: error ? error.message : null };
+      },
+      // El coach registra que un paciente pagó -- guarda el pago en el historial y recalcula
+      // la próxima fecha de vencimiento según la frecuencia configurada (o 'mensual' si es la
+      // primera vez que se factura a este paciente).
+      async registerPayment(patientId, paidAt, amount, method, note) {
+        const { error: payErr } = await window.CB_SUPA.from('patient_payments')
+          .insert({ patient_id: patientId, paid_at: paidAt, amount, method, note });
+        if (payErr) return { error: payErr.message };
+        const { data: current } = await window.CB_SUPA.from('patient_billing').select('frequency').eq('patient_id', patientId).maybeSingle();
+        const frequency = (current && current.frequency) || 'mensual';
+        const months = { mensual: 1, trimestral: 3, semestral: 6, anual: 12 }[frequency] || 1;
+        const nextDue = window.CBS._addMonthsISO(paidAt, months);
+        const { error: billErr } = await window.CB_SUPA.from('patient_billing')
+          .upsert({ patient_id: patientId, frequency, last_payment_date: paidAt, next_due_date: nextDue }, { onConflict: 'patient_id' });
+        if (!billErr) {
+          const detail = (amount ? '$' + amount + ' ' : '') + (method || '') + (note ? ' -- ' + note : '');
+          await this._logBillingEvent(patientId, 'payment', detail.trim() || null);
+        }
+        return { error: billErr ? billErr.message : null };
+      },
+
+      // ====== Módulo 3 · Catálogos ======
+      async listMuscleGroups() {
+        const { data, error } = await window.CB_SUPA.from('muscle_groups').select('name, region, parent, counts_as_volume').order('name');
+        return error ? [] : data;
+      },
+      async listExercises() {
+        const { data, error } = await window.CB_SUPA.from('exercises').select('id, name, muscle_group, pillar, default_role, load, video_url, velocity_category, region, movement_category').order('muscle_group').order('name');
+        return error ? [] : data;
+      },
+      async listVelocityZones() {
+        const { data, error } = await window.CB_SUPA.from('velocity_zones').select('*').order('sort');
+        return error ? [] : data;
+      },
+      async saveExercise(ex) {
+        const row = { name: ex.name, muscle_group: ex.muscle_group, pillar: ex.pillar || null, default_role: ex.default_role || null, load: ex.load || 'moderada', video_url: ex.video_url || null, region: ex.region || null, movement_category: ex.region ? (ex.movement_category || null) : null };
+        if (ex.id) { const { error } = await window.CB_SUPA.from('exercises').update(row).eq('id', ex.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('exercises').insert({ id: window.CBS._newId('e'), ...row });
+        return { error: error ? error.message : null };
+      },
+      // ====== Exclusión de ejercicios por paciente (para "Generar programa") ======
+      async getExcludedExercises(patientId) {
+        const { data, error } = await window.CB_SUPA.from('patients').select('excluded_exercise_ids').eq('id', patientId).maybeSingle();
+        return error || !data ? [] : (data.excluded_exercise_ids || []);
+      },
+      async setExcludedExercises(patientId, ids) {
+        const { error } = await window.CB_SUPA.from('patients').update({ excluded_exercise_ids: ids }).eq('id', patientId);
+        return { error: error ? error.message : null };
+      },
+      async bulkInsertProgramExercises(rows) {
+        if (!rows.length) return { error: null };
+        const { error } = await window.CB_SUPA.from('program_exercises').insert(rows);
+        return { error: error ? error.message : null };
+      },
+      async listFoods() {
+        // 2026-10-11: sin .range(), PostgREST solo regresa sus primeras 1000 filas
+        // por defecto -- y la tabla real ya tiene 8,000+ (importación USDA del
+        // 2026-09-13). Eso hacía que CUALQUIER alimento que cayera después de la
+        // fila 1000 en orden alfabético (p.ej. "Manzana", id f41) nunca llegara ni
+        // al panel de "Ajustar" ni al catálogo del dashboard ni a las sugerencias
+        // de micronutrientes -- no era un problema de filtro/orden en la pantalla,
+        // el dato ni siquiera salía de Supabase. Se pagina hasta traer todo.
+        const pageSize = 1000;
+        let all = [];
+        let from = 0;
+        while (true) {
+          const { data, error } = await window.CB_SUPA.from('foods').select('*').order('name').range(from, from + pageSize - 1);
+          if (error) return all.length ? all : [];
+          all = all.concat(data || []);
+          if (!data || data.length < pageSize) break;
+          from += pageSize;
+        }
+        return all;
+      },
+      async saveFood(f) {
+        const row = { name: f.name, category: f.category || 'otro', kcal: +f.kcal || 0, protein: +f.protein || 0, carbs: +f.carbs || 0, fat: +f.fat || 0, base_unit: f.base_unit || 'g', household_measure: f.household_measure || null, portion_g: f.portion_g ? +f.portion_g : null, household_measure_g: f.household_measure_g ? +f.household_measure_g : null };
+        if (f.id) { const { error } = await window.CB_SUPA.from('foods').update(row).eq('id', f.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('foods').insert({ id: window.CBS._newId('f'), ...row });
+        return { error: error ? error.message : null };
+      },
+      async listMenus() {
+        const { data, error } = await window.CB_SUPA.from('menus').select('id, name, slot, dish_type, image_url, menu_items(food_id, qty, foods(name, kcal, protein, carbs, fat, micros, base_unit, category, household_measure, household_measure_g, portion_g))').order('name');
+        if (error) return [];
+        return data.map(m => ({ ...m, items: (m.menu_items || []).map(it => ({ foodId: it.food_id, qty: it.qty, food: it.foods })) }));
+      },
+      async saveMenu(menu) {
+        let menuId = menu.id;
+        if (!menuId) {
+          menuId = window.CBS._newId('m');
+          const { error } = await window.CB_SUPA.from('menus').insert({ id: menuId, name: menu.name, slot: menu.slot, dish_type: menu.dishType || null, image_url: menu.imageUrl || null });
+          if (error) return { error: error.message };
+        } else {
+          const { error } = await window.CB_SUPA.from('menus').update({ name: menu.name, slot: menu.slot, dish_type: menu.dishType || null, image_url: menu.imageUrl || null }).eq('id', menuId);
+          if (error) return { error: error.message };
+        }
+        await window.CB_SUPA.from('menu_items').delete().eq('menu_id', menuId);
+        const rows = (menu.items || []).map(it => ({ menu_id: menuId, food_id: it.foodId, qty: parseFloat(it.qty) || 0 }));
+        if (rows.length) { const { error } = await window.CB_SUPA.from('menu_items').insert(rows); if (error) return { error: error.message }; }
+        return { error: null };
+      },
+      async applyCheckinToPlan(patientId, kcalDelta, newSteps) {
+        const plan = await this.getActiveNutritionPlan(patientId);
+        if (!plan) return { error: 'No hay plan nutricional activo para este paciente' };
+        const oldKcal = plan.kcal || 2000;
+        const newKcal = Math.max(1000, oldKcal + (kcalDelta || 0));
+        const ratio = newKcal / oldKcal;
+        const patch = {
+          kcal: newKcal,
+          protein: Math.round((plan.protein || 0) * ratio),
+          carbs: Math.round((plan.carbs || 0) * ratio),
+          fat: Math.round((plan.fat || 0) * ratio),
+        };
+        if (newSteps != null && newSteps > 0) patch.steps = newSteps;
+        const { error } = await window.CB_SUPA.from('nutrition_plans').update(patch).eq('id', plan.id);
+        return { error: error ? error.message : null, oldKcal, newKcal };
+      },
+      async saveCoachNotes(patientId, notes) {
+        const { error } = await window.CB_SUPA.from('patients').update({ coach_notes: notes }).eq('id', patientId);
+        return { error: error ? error.message : null };
+      },
+      async getLastSessionSets(patientId, dayId, exerciseId) {
+        // Busca el último workout_log anterior a este día para obtener los sets del ejercicio
+        const { data } = await window.CB_SUPA.from('set_logs')
+          .select('set_number, weight_kg, reps, rir, workout_logs!inner(date, program_day_id)')
+          .eq('patient_id', patientId)
+          .eq('exercise_id', exerciseId)
+          .order('created_at', { ascending: false })
+          .limit(6);
+        return (data || []).map(s => ({ setNumber: s.set_number, weightKg: s.weight_kg, reps: s.reps, rir: s.rir }));
+      },
+      async listProgressPhotoRecords(patientId) {
+        const { data, error } = await window.CB_SUPA.from('progress_photos')
+          .select('id, date, angle, storage_path')
+          .eq('patient_id', patientId)
+          .order('date', { ascending: false });
+        return error ? [] : (data || []);
+      },
+      async uploadMenuImage(menuId, blob) {
+        const path = `${menuId}-${Date.now()}.jpg`;
+        const { error: uploadErr } = await window.CB_SUPA.storage
+          .from('menu-images').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+        if (uploadErr) return { error: uploadErr.message };
+        const { data } = window.CB_SUPA.storage.from('menu-images').getPublicUrl(path);
+        return { error: null, url: data ? data.publicUrl : null };
+      },
+      async uploadProgressPhoto(patientId, coachId, date, angle, blob) {
+        const path = `${patientId}/${date}/${angle}.jpg`;
+        const { error: uploadErr } = await window.CB_SUPA.storage
+          .from('progress-photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+        if (uploadErr) return { error: uploadErr.message };
+        const { error: dbErr } = await window.CB_SUPA.from('progress_photos')
+          .upsert({ patient_id: patientId, coach_id: coachId, date, angle, storage_path: path },
+                  { onConflict: 'patient_id,date,angle' });
+        return { error: dbErr ? dbErr.message : null };
+      },
+      async listNutritionAdherence(patientId, fromDate) {
+        const { data, error } = await window.CB_SUPA.from('nutrition_logs')
+          .select('date, meal_name')
+          .eq('patient_id', patientId)
+          .gte('date', fromDate)
+          .order('date');
+        if (error) return [];
+        // Agrupar por fecha: cuántas comidas registró cada día
+        const byDate = {};
+        (data || []).forEach(r => { byDate[r.date] = (byDate[r.date] || 0) + 1; });
+        return Object.entries(byDate).map(([date, count]) => ({ date, count }));
+      },
+      async listNutritionPlans(patientId) {
+        const { data, error } = await window.CB_SUPA.from('nutrition_plans')
+          .select('id, patient_id, coach_id, name, status, start_date, end_date, kcal, protein, carbs, fat, water_ml, steps, notes, calc, created_at')
+          .eq('patient_id', patientId).order('created_at', { ascending: false });
+        if (error) return [];
+        return data.map(p => ({ ...p, startDate: p.start_date, endDate: p.end_date, waterMl: p.water_ml, meals: [] }));
+      },
+      async getNutritionPlanWithMeals(planId, menus) {
+        const { data: meals, error: me } = await window.CB_SUPA.from('plan_meals')
+          .select('id, name, time, sort, plan_meal_options(id, menu_id, scale, custom_items)')
+          .eq('nutrition_plan_id', planId).order('sort');
+        if (me) return null;
+        return (meals || []).map(m => ({
+          id: m.id, name: m.name, time: m.time || '',
+          options: (m.plan_meal_options || []).filter(o => o.menu_id).map(o => ({ id: o.menu_id, scale: o.scale ?? 1, customItems: o.custom_items || null })),
+        }));
+      },
+      async saveNutritionPlan(patientId, coachId, plan) {
+        const row = { patient_id: patientId, coach_id: coachId, name: plan.name, status: plan.status || 'draft',
+          start_date: plan.startDate || null, end_date: plan.endDate || null,
+          kcal: plan.kcal || null, protein: plan.protein || null, carbs: plan.carbs || null, fat: plan.fat || null,
+          water_ml: plan.waterMl || null, steps: plan.steps || null, notes: plan.notes || '', calc: plan.calc || null };
+        let planId = plan.id;
+        if (!planId) {
+          const { data, error } = await window.CB_SUPA.from('nutrition_plans').insert(row).select('id').single();
+          if (error) return { error: error.message };
+          planId = data.id;
+        } else {
+          const { error } = await window.CB_SUPA.from('nutrition_plans').update(row).eq('id', planId);
+          if (error) return { error: error.message };
+          const { error: delErr } = await window.CB_SUPA.from('plan_meals').delete().eq('nutrition_plan_id', planId);
+          if (delErr) return { error: 'No se pudieron actualizar las comidas del plan: ' + delErr.message, planId };
+        }
+        // Antes, si una comida no se podía guardar (señal débil) se saltaba en silencio y el
+        // paciente se quedaba con el plan incompleto sin que nadie se enterara.
+        const incomplete = msg => ({ error: 'El plan quedó INCOMPLETO, vuelve a presionar guardar: ' + msg, planId });
+        const meals = plan.meals || [];
+        for (let i = 0; i < meals.length; i++) {
+          const m = meals[i];
+          const { data: mRow, error: me } = await window.CB_SUPA.from('plan_meals')
+            .insert({ nutrition_plan_id: planId, patient_id: patientId, coach_id: coachId, name: m.name, time: m.time || '', sort: i })
+            .select('id').single();
+          if (me) return incomplete(me.message);
+          // options = [{id: menuId, scale: 1, customItems?: [{foodId, qty}]}] o string legacy
+          const opts = (m.options || []).filter(Boolean).map(o => {
+            const menuId = typeof o === 'string' ? o : o.id;
+            const scale = typeof o === 'object' ? (o.scale ?? 1) : 1;
+            const customItems = (typeof o === 'object' && o.customItems && o.customItems.length) ? o.customItems : null;
+            return { plan_meal_id: mRow.id, patient_id: patientId, coach_id: coachId, menu_id: menuId, scale, custom_items: customItems };
+          });
+          if (opts.length) { const { error: oe } = await window.CB_SUPA.from('plan_meal_options').insert(opts); if (oe) return incomplete(oe.message); }
+        }
+        return { error: null, planId };
+      },
+      async activateNutritionPlan(planId, patientId, coachId) {
+        await window.CB_SUPA.from('nutrition_plans').update({ status: 'archived' }).eq('patient_id', patientId).eq('status', 'active');
+        const { error } = await window.CB_SUPA.from('nutrition_plans').update({ status: 'active' }).eq('id', planId);
+        return { error: error ? error.message : null };
+      },
+      async deleteNutritionPlan(planId) {
+        const { error } = await window.CB_SUPA.from('nutrition_plans').delete().eq('id', planId);
+        return { error: error ? error.message : null };
+      },
+      async getActiveNutritionPlan(patientId) {
+        const { data, error } = await window.CB_SUPA.from('nutrition_plans')
+          .select('id, name, status, coach_id, start_date, end_date, kcal, protein, carbs, fat, water_ml, steps, notes, calc')
+          .eq('patient_id', patientId).eq('status', 'active').maybeSingle();
+        if (error || !data) return null;
+        const { data: meals } = await window.CB_SUPA.from('plan_meals')
+          .select('id, name, time, sort, plan_meal_options(menu_id, scale, custom_items)')
+          .eq('nutrition_plan_id', data.id).order('sort');
+        return { ...data, startDate: data.start_date, endDate: data.end_date, waterMl: data.water_ml,
+          meals: (meals || []).map(m => ({ id: m.id, name: m.name, time: m.time || '',
+            options: (m.plan_meal_options || []).filter(o => o.menu_id).map(o => ({ id: o.menu_id, scale: o.scale ?? 1, customItems: o.custom_items || null })) })) };
+      },
+      async listMenuExclusions(patientId) {
+        const { data, error } = await window.CB_SUPA.from('patient_menu_exclusions').select('menu_id').eq('patient_id', patientId);
+        return error ? [] : (data || []).map(x => x.menu_id);
+      },
+      async toggleMenuExclusion(patientId, coachId, menuId, exclude) {
+        if (exclude) {
+          const { error } = await window.CB_SUPA.from('patient_menu_exclusions').upsert({ patient_id: patientId, coach_id: coachId, menu_id: menuId }, { onConflict: 'patient_id,menu_id' });
+          return { error: error ? error.message : null };
+        } else {
+          const { error } = await window.CB_SUPA.from('patient_menu_exclusions').delete().eq('patient_id', patientId).eq('menu_id', menuId);
+          return { error: error ? error.message : null };
+        }
+      },
+      async saveMealEquivalences(planMealId, patientId, coachId, equivalences) {
+        await window.CB_SUPA.from('plan_meal_equivalences').delete().eq('plan_meal_id', planMealId);
+        const rows = equivalences.filter(e => parseFloat(e.portions) > 0).map(e => ({
+          plan_meal_id: planMealId, patient_id: patientId, coach_id: coachId,
+          group_name: e.group_name, portions: parseFloat(e.portions)
+        }));
+        if (rows.length) { const { error } = await window.CB_SUPA.from('plan_meal_equivalences').insert(rows); if (error) return { error: error.message }; }
+        return { error: null };
+      },
+      async getMealEquivalences(planMealId) {
+        const { data, error } = await window.CB_SUPA.from('plan_meal_equivalences')
+          .select('group_name, portions').eq('plan_meal_id', planMealId);
+        return error ? [] : (data || []);
+      },
+      async listFoodsWithPortions(category) {
+        // Mismo tope de 1000 filas de PostgREST que listFoods() -- categorías
+        // grandes tras la importación USDA (proteína: 3,046; carbohidrato: 1,133;
+        // otro: 1,077) ya lo pasaban de largo. Se pagina para traer todas.
+        const pageSize = 1000;
+        let all = [];
+        let from = 0;
+        while (true) {
+          let q = window.CB_SUPA.from('foods')
+            .select('id, name, kcal, protein, carbs, fat, portion_g, category, base_unit, household_measure, household_measure_g')
+            .not('portion_g', 'is', null).order('name').range(from, from + pageSize - 1);
+          if (category) q = q.eq('category', category);
+          const { data, error } = await q;
+          if (error) return all.length ? all : [];
+          all = all.concat(data || []);
+          if (!data || data.length < pageSize) break;
+          from += pageSize;
+        }
+        return all;
+      },
+      async listWeights(patientId, limitDays) {
+        let q = window.CB_SUPA.from('body_metrics').select('id, date, value').eq('patient_id', patientId).eq('type', 'weight').order('date', { ascending: true });
+        if (limitDays) { const since = new Date(Date.now() - limitDays * 86400000).toISOString().slice(0, 10); q = q.gte('date', since); }
+        const { data, error } = await q;
+        return error ? [] : (data || []).map(r => ({ id: r.id, date: r.date, weightKg: r.value }));
+      },
+      async logWeight(patientId, coachId, date, weightKg) {
+        const { data: ex } = await window.CB_SUPA.from('body_metrics').select('id').eq('patient_id', patientId).eq('type', 'weight').eq('date', date).maybeSingle();
+        if (ex) { const { error } = await window.CB_SUPA.from('body_metrics').update({ value: weightKg }).eq('id', ex.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('body_metrics').insert({ patient_id: patientId, coach_id: coachId, date, type: 'weight', value: weightKg, unit: 'kg' });
+        return { error: error ? error.message : null };
+      },
+      async listMeasurements(patientId) {
+        const { data, error } = await window.CB_SUPA.from('body_metrics').select('id, date, waist, hip, arm, thigh, neck, calf, visceral_fat, body_fat_pct, muscle_mass').eq('patient_id', patientId).eq('type', 'tape').order('date', { ascending: false });
+        return error ? [] : (data || []);
+      },
+      async logMeasurements(patientId, coachId, date, fields) {
+        const { data: ex } = await window.CB_SUPA.from('body_metrics').select('id').eq('patient_id', patientId).eq('type', 'tape').eq('date', date).maybeSingle();
+        if (ex) { const { error } = await window.CB_SUPA.from('body_metrics').update(fields).eq('id', ex.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('body_metrics').insert({ patient_id: patientId, coach_id: coachId, date, type: 'tape', ...fields });
+        return { error: error ? error.message : null };
+      },
+      async listWeightDates(patientId) {
+        const { data, error } = await window.CB_SUPA.from('body_metrics').select('date').eq('patient_id', patientId).eq('type', 'weight');
+        return error ? [] : (data || []).map(r => r.date);
+      },
+      async listFitnessTests() {
+        const { data, error } = await window.CB_SUPA.from('fitness_tests').select('*');
+        return error ? [] : (data || []);
+      },
+      async listFitnessTestNorms() {
+        const { data, error } = await window.CB_SUPA.from('fitness_test_norms').select('*');
+        return error ? [] : (data || []);
+      },
+      async listFitnessTestResults(patientId) {
+        const { data, error } = await window.CB_SUPA.from('fitness_test_results').select('id, test_id, test_date, value, notes').eq('patient_id', patientId).order('test_date', { ascending: false });
+        return error ? [] : (data || []);
+      },
+      async logFitnessTestResult(patientId, coachId, testId, date, value, notes) {
+        const { error } = await window.CB_SUPA.from('fitness_test_results').insert({ patient_id: patientId, coach_id: coachId, test_id: testId, test_date: date, value, notes: notes || null });
+        return { error: error ? error.message : null };
+      },
+      // ====== Calendario deportivo del atleta (competencias/evaluaciones) ======
+      async listSportEvents(patientId) {
+        const { data, error } = await window.CB_SUPA.from('sport_events').select('id, event_date, name, event_type, notes').eq('patient_id', patientId).order('event_date');
+        return error ? [] : (data || []);
+      },
+      async saveSportEvent(row) {
+        const { error } = await window.CB_SUPA.from('sport_events').insert(row);
+        return { error: error ? error.message : null };
+      },
+      async deleteSportEvent(id) {
+        const { error } = await window.CB_SUPA.from('sport_events').delete().eq('id', id);
+        return { error: error ? error.message : null };
+      },
+      async getNutritionLogs(patientId, date) {
+        const { data, error } = await window.CB_SUPA.from('nutrition_logs').select('id, meal_name, plan_meal_id, menu_id, kcal, protein, carbs, fat, logged_at, logged_via').eq('patient_id', patientId).eq('date', date);
+        return error ? [] : (data || []);
+      },
+      // Igual que getNutritionLogs pero para VARIOS días de una vez (usado en la vista de
+      // adherencia del coach — evita pedir un día a la vez).
+      async getNutritionLogsRange(patientId, startDate, endDate) {
+        const { data, error } = await window.CB_SUPA.from('nutrition_logs').select('id, date, meal_name, plan_meal_id, menu_id, kcal, protein, carbs, fat, logged_at').eq('patient_id', patientId).gte('date', startDate).lte('date', endDate);
+        return error ? [] : (data || []);
+      },
+      // Días consecutivos hasta hoy (o hasta ayer, si hoy aún no registra nada) con al
+      // menos 1 comida registrada. Se usa para la racha motivacional en "Hoy".
+      async getNutritionStreak(patientId) {
+        const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const todayStr = window.CB.TODAY;
+        const todayDate = new Date(todayStr + 'T00:00:00');
+        const from = new Date(todayDate);
+        from.setDate(from.getDate() - 60);
+        const fromStr = ymd(from);
+        const { data, error } = await window.CB_SUPA.from('nutrition_logs')
+          .select('date').eq('patient_id', patientId).gte('date', fromStr).lte('date', todayStr);
+        if (error || !data) return 0;
+        const daysWithLogs = new Set(data.map(r => r.date));
+        let streak = 0;
+        const cursor = new Date(todayDate);
+        if (!daysWithLogs.has(ymd(cursor))) {
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        while (daysWithLogs.has(ymd(cursor))) {
+          streak += 1;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        return streak;
+      },
+      async _logMealOnline(patientId, coachId, date, mealName, menuId, macros, planMealId) {
+        const row = { patient_id: patientId, coach_id: coachId, date, meal_name: mealName, plan_meal_id: planMealId || null, menu_id: menuId || null, kcal: Math.round(macros.kcal || 0), protein: Math.round(macros.protein || 0), carbs: Math.round(macros.carbs || 0), fat: Math.round(macros.fat || 0), logged_at: new Date().toISOString() };
+        // Si tenemos el ID real de la comida, identificamos el registro por ese ID (evita que
+        // dos comidas con el mismo nombre, ej. dos "Colación", se pisen entre sí). Si no hay
+        // ID (caso raro, plan viejo), usamos el nombre como respaldo, como antes.
+        const { error } = planMealId
+          ? await window.CB_SUPA.from('nutrition_logs').upsert(row, { onConflict: 'patient_id,plan_meal_id,date' })
+          : await window.CB_SUPA.from('nutrition_logs').upsert(row, { onConflict: 'patient_id,meal_name,date' });
+        return { error: error ? error.message : null };
+      },
+      // ====== Registro de comidas resistente a mala señal (mismo patrón que el entrenamiento) ======
+      async logMeal(patientId, coachId, date, mealName, menuId, macros, planMealId) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          this._queueMealLogOffline(patientId, coachId, date, mealName, menuId, macros, planMealId);
+          return { error: null, queuedOffline: true };
+        }
+        try {
+          const res = await this._logMealOnline(patientId, coachId, date, mealName, menuId, macros, planMealId);
+          if (res.error && this._isNetworkError(res.error)) {
+            this._queueMealLogOffline(patientId, coachId, date, mealName, menuId, macros, planMealId);
+            return { error: null, queuedOffline: true };
+          }
+          if (!res.error) this._dropPending('cb_pending_meal_logs', x => this._sameMeal(x, patientId, date, planMealId, mealName));
+          return res;
+        } catch (e) {
+          this._queueMealLogOffline(patientId, coachId, date, mealName, menuId, macros, planMealId);
+          return { error: null, queuedOffline: true };
+        }
+      },
+      _sameMeal(x, patientId, date, planMealId, mealName) {
+        return x.patientId === patientId && x.date === date && (planMealId ? x.planMealId === planMealId : !x.planMealId && x.mealName === mealName);
+      },
+      _readPending(key) {
+        try { const q = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
+      },
+      _dropPending(key, isMatch) {
+        try {
+          const q = this._readPending(key);
+          const rest = q.filter(x => !isMatch(x));
+          if (rest.length !== q.length) localStorage.setItem(key, JSON.stringify(rest));
+        } catch (e) {}
+      },
+      // Manda la fila de uno en uno. Relee la fila antes de cada envío y solo quita lo que sí se
+      // mandó: así no se pierde lo que se agregue mientras tanto, ni se manda dos veces a la vez.
+      async _syncPending(key, send) {
+        this._syncing = this._syncing || {};
+        if (this._syncing[key]) return { synced: 0, remaining: this._readPending(key).length };
+        this._syncing[key] = true;
+        let synced = 0;
+        try {
+          for (const { id } of this._readPending(key)) {
+            const item = this._readPending(key).find(x => x.id === id);
+            if (!item) continue; // ya se guardó una versión más nueva
+            try {
+              const res = await send(item);
+              if (!(res && res.error)) { this._dropPending(key, x => x.id === id); synced++; }
+            } catch (e) { /* sigue sin señal: se queda en la fila para el siguiente intento */ }
+          }
+        } finally { this._syncing[key] = false; }
+        return { synced, remaining: this._readPending(key).length };
+      },
+      _queueMealLogOffline(patientId, coachId, date, mealName, menuId, macros, planMealId) {
+        const key = 'cb_pending_meal_logs';
+        this._dropPending(key, x => this._sameMeal(x, patientId, date, planMealId, mealName));
+        let queue = [];
+        try { queue = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { queue = []; }
+        queue.push({
+          id: Date.now() + '-' + Math.random().toString(36).slice(2),
+          patientId, coachId, date, mealName, menuId, macros, planMealId,
+          queuedAt: new Date().toISOString()
+        });
+        try { localStorage.setItem(key, JSON.stringify(queue)); } catch (e) {}
+      },
+      pendingMealLogsCount() {
+        try { return (JSON.parse(localStorage.getItem('cb_pending_meal_logs') || '[]')).length; } catch (e) { return 0; }
+      },
+      async syncPendingMealLogs() {
+        return this._syncPending('cb_pending_meal_logs', x => this._logMealOnline(x.patientId, x.coachId, x.date, x.mealName, x.menuId, x.macros, x.planMealId));
+      },
+      async deleteMealLog(id) {
+        const { error } = await window.CB_SUPA.from('nutrition_logs').delete().eq('id', id);
+        return { error: error ? error.message : null };
+      },
+      async listHabits() {
+        const { data, error } = await window.CB_SUPA.from('habits').select('*').order('name');
+        return error ? [] : data;
+      },
+      async saveHabit(h) {
+        const row = { name: h.name, icon: h.icon || '⭐', type: h.type || 'boolean', target: parseFloat(h.target) || 1, unit: h.unit || '' };
+        if (h.id) { const { error } = await window.CB_SUPA.from('habits').update(row).eq('id', h.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('habits').insert({ id: window.CBS._newId('h'), ...row });
+        return { error: error ? error.message : null };
+      },
+
+      // ====== Módulo 5 · Hábitos del paciente (asignación + registro real) ======
+      async listAssignedHabits(patientId) {
+        const { data, error } = await window.CB_SUPA.from('habit_assignments').select('id, habit_id, active, habits(id, name, icon, type, target, unit)').eq('patient_id', patientId).eq('active', true);
+        if (error) return [];
+        return data.filter(a => a.habits).map(a => ({ id: a.id, habitId: a.habit_id, habit: a.habits }));
+      },
+      async toggleHabitAssignment(patientId, coachId, habitId, currentlyAssigned) {
+        const { data: existing } = await window.CB_SUPA.from('habit_assignments').select('id, active').eq('patient_id', patientId).eq('habit_id', habitId).maybeSingle();
+        if (existing) { const { error } = await window.CB_SUPA.from('habit_assignments').update({ active: !currentlyAssigned }).eq('id', existing.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('habit_assignments').insert({ patient_id: patientId, coach_id: coachId, habit_id: habitId, active: true });
+        return { error: error ? error.message : null };
+      },
+      async listHabitLogs(patientId, sinceDateISO) {
+        const { data, error } = await window.CB_SUPA.from('habit_logs').select('habit_assignment_id, date, value, done').eq('patient_id', patientId).gte('date', sinceDateISO);
+        return error ? [] : data;
+      },
+      async logHabit(assignmentId, patientId, coachId, date, patch) {
+        const { error } = await window.CB_SUPA.from('habit_logs').upsert({ habit_assignment_id: assignmentId, patient_id: patientId, coach_id: coachId, date, ...patch }, { onConflict: 'habit_assignment_id,date' });
+        return { error: error ? error.message : null };
+      },
+
+      // ====== Notificaciones push ======
+      // Estado actual del permiso de notificaciones en este navegador/dispositivo.
+      // 'unsupported' | 'default' (aún no se ha pedido) | 'granted' | 'denied'
+      pushPermissionStatus() {
+        if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported';
+        return Notification.permission;
+      },
+      // Pide permiso (si hace falta) y guarda la suscripción en Supabase ligada a userId
+      // (profiles.id — sirve igual para coach que para paciente). Debe llamarse desde un
+      // clic real del usuario (los navegadores no dejan pedir permiso de notificaciones
+      // sin una interacción directa).
+      async enablePushNotifications(userId) {
+        if (this.pushPermissionStatus() === 'unsupported') return { error: 'Este navegador no soporta notificaciones push.' };
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const permission = await Notification.requestPermission();
+          if (permission !== 'granted') return { error: 'No se otorgó el permiso de notificaciones.' };
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: cbUrlBase64ToUint8Array(window.CB_VAPID_PUBLIC_KEY),
+            });
+          }
+          const raw = sub.toJSON();
+          const { error } = await window.CB_SUPA.from('push_subscriptions').upsert({
+            user_id: userId,
+            endpoint: raw.endpoint,
+            p256dh: raw.keys.p256dh,
+            auth: raw.keys.auth,
+            user_agent: navigator.userAgent,
+          }, { onConflict: 'endpoint' });
+          return { error: error ? error.message : null };
+        } catch (e) {
+          return { error: e.message || 'No se pudo activar las notificaciones.' };
+        }
+      },
+      // Da de baja SOLO este dispositivo/navegador (otros dispositivos del mismo usuario
+      // siguen recibiendo notificaciones normalmente).
+      async disablePushNotifications() {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) {
+            await window.CB_SUPA.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+            await sub.unsubscribe();
+          }
+          return { error: null };
+        } catch (e) {
+          return { error: e.message };
+        }
+      },
+
+      // ====== Módulo 6 · Mensajería real (paciente ↔ coach, sobre Supabase) ======
+      async listMessages(patientId) {
+        const { data, error } = await window.CB_SUPA.from('messages').select('id, sender_id, body, read, created_at').eq('patient_id', patientId).order('created_at', { ascending: true });
+        return error ? [] : data;
+      },
+      async sendMessage(patientId, coachId, senderId, body) {
+        const { error } = await window.CB_SUPA.from('messages').insert({ patient_id: patientId, coach_id: coachId, sender_id: senderId, body });
+        return { error: error ? error.message : null };
+      },
+      async markMessagesRead(patientId, readerId) {
+        await window.CB_SUPA.from('messages').update({ read: true }).eq('patient_id', patientId).neq('sender_id', readerId).eq('read', false);
+      },
+      async deleteMessage(messageId) {
+        const { error } = await window.CB_SUPA.from('messages').delete().eq('id', messageId);
+        return { error: error ? error.message : null };
+      },
+      async listMessageThreadsByCoach(coachId) {
+        const { data, error } = await window.CB_SUPA.from('messages').select('patient_id, sender_id, body, read, created_at').eq('coach_id', coachId).order('created_at', { ascending: false }).limit(1000);
+        // Los 1000 MÁS NUEVOS, regresados en orden de fecha. Antes se pedían los más viejos
+        // primero, y al pasar de 1000 los mensajes recientes ya no llegaban a la bandeja.
+        return error ? [] : (data || []).reverse();
+      },
+
+      // ====== Módulo 7 · Check-ins semanales reales (paciente llena · coach revisa) ======
+      async listCheckins(patientId) {
+        // Solo se muestran los check-ins del programa de entrenamiento ACTIVO —
+        // así, cuando empieza un bloque nuevo, la lista y la numeración "se resetean"
+        // en vez de arrastrar semanas de programas anteriores.
+        const { data: activeProg } = await window.CB_SUPA.from('programs')
+          .select('id').eq('patient_id', patientId).eq('status', 'active')
+          .order('created_at', { ascending: false }).limit(1).maybeSingle();
+        let q = window.CB_SUPA.from('checkins')
+          .select('id, week_number, week_date, status, weight, patient_difficult, patient_comment, coach_adj_nutrition, coach_adj_steps, coach_adj_cardio, coach_adj_training, coach_feedback, submitted_at, reviewed_at, created_at, program_id, checkin_answers(question_key, value)')
+          .eq('patient_id', patientId).order('week_number', { ascending: false });
+        if (activeProg) q = q.eq('program_id', activeProg.id);
+        const { data, error } = await q;
+        if (error) return [];
+        return data.map(c => ({ ...c, scores: Object.fromEntries((c.checkin_answers || []).map(a => [a.question_key, a.value])) }));
+      },
+      async submitCheckin(patientId, coachId, weekNumber, payload) {
+        const { data: activeProg } = await window.CB_SUPA.from('programs')
+          .select('id').eq('patient_id', patientId).eq('status', 'active')
+          .order('created_at', { ascending: false }).limit(1).maybeSingle();
+        const { data, error } = await window.CB_SUPA.from('checkins').insert({ patient_id: patientId, coach_id: coachId, week_number: weekNumber, week_date: new Date().toISOString().slice(0, 10), weight: payload.weight, patient_difficult: payload.dificil, patient_comment: payload.comentario, status: 'submitted', submitted_at: new Date().toISOString(), program_id: activeProg ? activeProg.id : null }).select('id').single();
+        if (error) return { error: error.message };
+        const rows = Object.entries(payload.scores).filter(([, v]) => v != null).map(([k, v]) => ({ checkin_id: data.id, patient_id: patientId, coach_id: coachId, question_key: k, value: v }));
+        if (rows.length) { const { error: e2 } = await window.CB_SUPA.from('checkin_answers').insert(rows); if (e2) return { error: e2.message }; }
+        return { error: null };
+      },
+      async deleteCheckin(checkinId) {
+        const { error: e1 } = await window.CB_SUPA.from('checkin_answers').delete().eq('checkin_id', checkinId);
+        if (e1) return { error: 'checkin_answers: ' + e1.message };
+        const { error } = await window.CB_SUPA.from('checkins').delete().eq('id', checkinId);
+        return { error: error ? error.message : null };
+      },
+      // ====== Registro de comida por foto con IA (requiere ANTHROPIC_API_KEY
+      // configurada como secret en la Edge Function "analyze-food-photo" —
+      // ver /supabase/functions/analyze-food-photo/index.ts) ======
+      async uploadFoodPhoto(patientId, blob, _retried) {
+        const path = `${patientId}/${Date.now()}.jpg`;
+        const { error: uploadErr } = await window.CB_SUPA.storage
+          .from('food-photos').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+        if (uploadErr) {
+          // Mismo caso que en analyzeFoodPhoto: si el celular estuvo horas
+          // con la app en segundo plano, el token de la sesión ya venció y
+          // el SDK no siempre alcanza a refrescarlo antes de esta llamada.
+          // Antes esto se rendía aquí mismo -- por eso "subir" fallaba aunque
+          // "analizar" ya sabía recuperarse solo. Refrescamos una vez y
+          // reintentamos antes de rendirnos de verdad.
+          const jwtIssue = /jwt|token|expired|unauthorized|401/i.test(uploadErr.message || '');
+          if (jwtIssue && !_retried) {
+            const { error: refreshErr } = await window.CB_SUPA.auth.refreshSession();
+            if (!refreshErr) return this.uploadFoodPhoto(patientId, blob, true);
+          }
+          return { error: jwtIssue ? 'Tu sesión expiró -- cierra sesión y vuelve a entrar para tomar la foto.' : uploadErr.message };
+        }
+        // food-photos es un bucket PRIVADO (son fotos de comida de
+        // pacientes) -- en vez de una URL pública para siempre, generamos
+        // una firmada que expira en 2 minutos, tiempo de sobra para que la
+        // Edge Function la baje una sola vez y la mande a analizar.
+        const { data, error: signErr } = await window.CB_SUPA.storage
+          .from('food-photos').createSignedUrl(path, 120);
+        if (signErr) return { error: signErr.message };
+        return { error: null, url: data ? data.signedUrl : null };
+      },
+      async analyzeFoodPhoto(imageUrl, hint, _retried) {
+        try {
+          const { data, error } = await window.CB_SUPA.functions.invoke('analyze-food-photo', {
+            body: { imageUrl, hint: hint || '' }
+          });
+          if (error) {
+            // error.message del SDK siempre dice "Edge Function returned a
+            // non-2xx status code" sin importar la causa real -- hay que leer
+            // el cuerpo de la respuesta (error.context) para saber qué pasó.
+            // Dos formas posibles: la nuestra ({ error: "..." }, cuando el
+            // código de la función corrió) o la de la puerta de Supabase
+            // ({ code, message }, cuando rechaza el JWT ANTES de llegar a
+            // nuestro código -- típico de una sesión que quedó vieja porque
+            // el celular estuvo mucho tiempo en segundo plano).
+            let detail = error.message;
+            let jwtIssue = false;
+            if (error.context && typeof error.context.json === 'function') {
+              try {
+                const body = await error.context.clone().json();
+                if (body && body.error) detail = body.error;
+                else if (body && body.message) {
+                  detail = body.message;
+                  jwtIssue = /jwt|token|auth/i.test(String(body.code || body.message));
+                }
+              } catch (_e) { /* la respuesta no era JSON -- nos quedamos con error.message */ }
+            }
+            // Sesión vieja: refrescamos una vez y reintentamos antes de rendirnos.
+            if (jwtIssue && !_retried) {
+              const { error: refreshErr } = await window.CB_SUPA.auth.refreshSession();
+              if (!refreshErr) return this.analyzeFoodPhoto(imageUrl, hint, true);
+              return { error: 'Tu sesión expiró -- cierra sesión y vuelve a entrar para tomar la foto.' };
+            }
+            if (jwtIssue) return { error: 'Tu sesión expiró -- cierra sesión y vuelve a entrar para tomar la foto.' };
+            return { error: detail || 'No se pudo analizar la foto.' };
+          }
+          return { error: null, items: data.items || [], totals: data.totals || null, confidence: data.confidence || null, notes: data.notes || null };
+        } catch (e) {
+          return { error: e.message || 'No se pudo analizar la foto.' };
+        }
+      },
+      // "Componer platillo con IA" -- el coach describe un platillo en texto libre
+      // (ej. "desayuno con chilaquiles y crema") para un tiempo de comida, y la IA
+      // regresa qué alimentos del catálogo (y en qué gramos) lo componen, cuadrado
+      // al objetivo de kcal/macros de ESE tiempo (que ya viene calculado del editor
+      // de plan -- ver PlanEditor). Mismo manejo de sesión vieja que analyzeFoodPhoto.
+      async composeMealFromDescription(patientId, description, target, groups, _retried) {
+        try {
+          const { data, error } = await window.CB_SUPA.functions.invoke('generate-meal-from-description', {
+            body: { patientId, description, target, groups }
+          });
+          if (error) {
+            let detail = error.message;
+            let jwtIssue = false;
+            if (error.context && typeof error.context.json === 'function') {
+              try {
+                const body = await error.context.clone().json();
+                if (body && body.error) detail = body.error;
+                else if (body && body.message) {
+                  detail = body.message;
+                  jwtIssue = /jwt|token|auth/i.test(String(body.code || body.message));
+                }
+              } catch (_e) { /* la respuesta no era JSON -- nos quedamos con error.message */ }
+            }
+            if (jwtIssue && !_retried) {
+              const { error: refreshErr } = await window.CB_SUPA.auth.refreshSession();
+              if (!refreshErr) return this.composeMealFromDescription(patientId, description, target, groups, true);
+              return { error: 'Tu sesión expiró -- cierra sesión y vuelve a entrar.' };
+            }
+            if (jwtIssue) return { error: 'Tu sesión expiró -- cierra sesión y vuelve a entrar.' };
+            return { error: detail || 'No se pudo componer el platillo.' };
+          }
+          return { error: null, matched: data.matched || [], unmatched: data.unmatched || [], totals: data.totals || null, target: data.target || null, notes: data.notes || null };
+        } catch (e) {
+          return { error: e.message || 'No se pudo componer el platillo.' };
+        }
+      },
+      // "Generar varias recetas con IA" -- amplía el catálogo de menús de un
+      // jalón (sin ningún paciente de por medio): una lista de descripciones
+      // de platillos + un objetivo/grupos compartido, y regresa el resultado
+      // de cada uno (mismo motor que composeMealFromDescription, en modo
+      // batch -- ver generate-meal-from-description/index.ts).
+      async generateMenusBatch(descriptions, target, groups, _retried) {
+        try {
+          const { data, error } = await window.CB_SUPA.functions.invoke('generate-meal-from-description', {
+            body: { descriptions, target, groups }
+          });
+          if (error) {
+            let detail = error.message;
+            let jwtIssue = false;
+            if (error.context && typeof error.context.json === 'function') {
+              try {
+                const body = await error.context.clone().json();
+                if (body && body.error) detail = body.error;
+                else if (body && body.message) {
+                  detail = body.message;
+                  jwtIssue = /jwt|token|auth/i.test(String(body.code || body.message));
+                }
+              } catch (_e) { /* la respuesta no era JSON -- nos quedamos con error.message */ }
+            }
+            if (jwtIssue && !_retried) {
+              const { error: refreshErr } = await window.CB_SUPA.auth.refreshSession();
+              if (!refreshErr) return this.generateMenusBatch(descriptions, target, groups, true);
+              return { error: 'Tu sesión expiró -- cierra sesión y vuelve a entrar.' };
+            }
+            return { error: detail || 'No se pudieron generar las recetas.' };
+          }
+          return { error: null, results: data.results || [] };
+        } catch (e) {
+          return { error: e.message || 'No se pudieron generar las recetas.' };
+        }
+      },
+      async logMealFromPhoto(patientId, coachId, date, mealName, totals) {
+        const row = {
+          patient_id: patientId, coach_id: coachId, date, meal_name: mealName,
+          plan_meal_id: null, menu_id: null,
+          kcal: Math.round(totals.kcal || 0), protein: Math.round(totals.protein || 0),
+          carbs: Math.round(totals.carbs || 0), fat: Math.round(totals.fat || 0),
+          logged_at: new Date().toISOString(), logged_via: 'photo_ai'
+        };
+        const { error } = await window.CB_SUPA.from('nutrition_logs').insert(row);
+        return { error: error ? error.message : null };
+      },
+      async saveCheckinAdjustments(checkinId, patch) {
+        const { error } = await window.CB_SUPA.from('checkins').update({ ...patch, status: 'reviewed', reviewed_at: new Date().toISOString() }).eq('id', checkinId);
+        return { error: error ? error.message : null };
+      },
+      // ====== Expediente clínico (ABCDE + entrenamiento) ======
+      async getClinicalRecord(patientId) {
+        const { data, error } = await window.CB_SUPA.from('clinical_records').select('*').eq('patient_id', patientId).maybeSingle();
+        return error ? null : data;
+      },
+      async saveClinicalRecord(patientId, coachId, sections) {
+        const row = { patient_id: patientId, coach_id: coachId, ...sections, updated_at: new Date().toISOString() };
+        const { error } = await window.CB_SUPA.from('clinical_records').upsert(row, { onConflict: 'patient_id' });
+        return { error: error ? error.message : null };
+      },
+      // El paciente sube su propio estudio de laboratorio (PDF o foto) cuando
+      // llena su expediente a distancia -- bucket privado "lab-results",
+      // una carpeta por paciente (ver política de storage en la migración).
+      async uploadLabResultFile(patientId, file) {
+        const safeName = (file.name || 'estudio').replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `${patientId}/${Date.now()}_${safeName}`;
+        const { error } = await window.CB_SUPA.storage
+          .from('lab-results').upload(path, file, { upsert: true, contentType: file.type || 'application/octet-stream' });
+        return { error: error ? error.message : null, path };
+      },
+      async getSignedLabResultUrl(path) {
+        const { data, error } = await window.CB_SUPA.storage.from('lab-results').createSignedUrl(path, 3600);
+        return { error: error ? error.message : null, url: data ? data.signedUrl : null };
+      },
+      // ====== Perfil físico del atleta (deportes de combate) ======
+      async getAthleteProfile(patientId) {
+        const { data, error } = await window.CB_SUPA.from('athlete_profiles').select('*').eq('patient_id', patientId).maybeSingle();
+        return error ? null : data;
+      },
+      async saveAthleteProfile(patientId, coachId, p) {
+        const row = { patient_id: patientId, coach_id: coachId, fuerza: p.fuerza || null, velocidad: p.velocidad || null, potencia: p.potencia || null, resistencia: p.resistencia || null, reactividad: p.reactividad || null, pegada: p.pegada || null, archetype: p.archetype || '', notes: p.notes || '', updated_at: new Date().toISOString() };
+        const { error } = await window.CB_SUPA.from('athlete_profiles').upsert(row, { onConflict: 'patient_id' });
+        return { error: error ? error.message : null };
+      },
+      // ====== Cuestionario de preparación (pre-sesión) ======
+      async getTodayReadiness(patientId) {
+        const today = window.CB.TODAY;
+        const { data, error } = await window.CB_SUPA.from('readiness_checks')
+          .select('*').eq('patient_id', patientId).eq('date', today).maybeSingle();
+        return error ? null : data;
+      },
+      async submitReadinessCheck(patientId, coachId, answers) {
+        // answers: { sleep, energy, soreness, nutrition, mood } cada uno 1-5
+        const total = answers.sleep + answers.energy + answers.soreness + answers.nutrition + answers.mood;
+        let level;
+        if (total >= 21) level = 'optimo';
+        else if (total >= 15) level = 'normal';
+        else if (total >= 9) level = 'reducido';
+        else level = 'muy_bajo';
+        const today = window.CB.TODAY;
+        const { data, error } = await window.CB_SUPA.from('readiness_checks')
+          .insert({ patient_id: patientId, coach_id: coachId, date: today, total, level, ...answers })
+          .select().single();
+        return { data, error: error ? error.message : null, total, level };
+      },
+      async listReadinessChecks(patientId) {
+        const { data, error } = await window.CB_SUPA.from('readiness_checks')
+          .select('*').eq('patient_id', patientId).order('date', { ascending: true });
+        return error ? [] : (data || []);
+      },
+      // ====== Insignias / logros permanentes ======
+      async listBadges(patientId) {
+        const { data, error } = await window.CB_SUPA.from('patient_badges')
+          .select('badge_key, earned_at').eq('patient_id', patientId);
+        return error ? [] : (data || []);
+      },
+      async listVolumeTargets(programId) {
+        const { data, error } = await window.CB_SUPA.from('volume_targets')
+          .select('muscle_group, target_sets, min_sets, max_sets').eq('program_id', programId);
+        return error ? [] : (data || []);
+      },
+      async awardBadge(patientId, badgeKey) {
+        const { data, error } = await window.CB_SUPA.from('patient_badges')
+          .insert({ patient_id: patientId, badge_key: badgeKey }).select().maybeSingle();
+        // Si error es de llave duplicada, ya la tenía — no es un error real.
+        return { data, isNew: !error && !!data };
+      },
+      // este coach de una sola vez — para la bandeja de Seguimiento.
+      async listPendingCheckinsByCoach(coachId) {
+        const { data, error } = await window.CB_SUPA.from('checkins')
+          .select('id, patient_id, week_number, week_date, weight, patient_difficult, patient_comment, submitted_at')
+          .eq('coach_id', coachId).eq('status', 'submitted').order('submitted_at', { ascending: true });
+        if (error || !data || !data.length) return [];
+        // El nombre vive en profiles, no en patients: se busca aparte para que un problema con
+        // el nombre nunca deje la lista de check-ins vacía.
+        const { data: ps } = await window.CB_SUPA.from('patients').select('id, profiles!patients_id_fkey(full_name)').in('id', [...new Set(data.map(c => c.patient_id))]);
+        const names = {};
+        (ps || []).forEach(p => { names[p.id] = p.profiles && p.profiles.full_name; });
+        return data.map(c => ({ ...c, patients: { name: names[c.patient_id] || 'Paciente' } }));
+      },
+      // Manda una notificación push a TODOS tus pacientes activos de un jalón
+      // (ej. "no olvides mandar tu check-in de esta semana").
+      async sendBroadcastAnnouncement(coachId, title, body, url) {
+        const { data, error } = await window.CB_SUPA.rpc('cb_broadcast_announcement', {
+          p_coach_id: coachId, p_title: title, p_body: body || '', p_url: url || '/'
+        });
+        return { error: error ? error.message : null, sent: data || 0 };
+      },
+
+      // ====== Módulo 4 · Entrenamiento (paciente: lectura · coach: lectura+escritura) ======
+      async getPatient(id) {
+        const { data, error } = await window.CB_SUPA.from('patients').select('id, coach_id, sex, birth_date, height_cm, weight_kg, goal, activity_level, status, start_date, notes, coach_notes, services, account_mode, approval_status, modality, clinical_record_requested_at, clinical_record_submitted_at, food_photo_ai_enabled, profiles!patients_id_fkey(full_name, email)').eq('id', id).maybeSingle();
+        if (error || !data) return null;
+        const name = (data.profiles && data.profiles.full_name) || (data.profiles && data.profiles.email) || 'Paciente';
+        const email = (data.profiles && data.profiles.email) || '';
+        return { ...data, name, email, avatar: name.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase(), birthDate: data.birth_date, heightCm: data.height_cm, weightKg: data.weight_kg, activity: data.activity_level, startDate: data.start_date, coachNotes: data.coach_notes || '' };
+      },
+      // El paciente marca que ya llenó el expediente que su coach le pidió
+      // desde la ficha ("Pedir que llene su expediente"). No borra la fecha
+      // en que se pidió -- así el coach conserva el historial -- solo marca
+      // cuándo se llenó, y eso es lo que cierra el candado en la app.
+      // Usa una función de Postgres (no un update directo): así el paciente
+      // solo puede tocar esta columna, nunca el resto de su fila en patients
+      // (ver migración de auditoría de seguridad, 2026-11-28).
+      async markExpedienteSubmitted(patientId) {
+        const { error } = await window.CB_SUPA.rpc('mark_expediente_submitted');
+        return { error: error ? error.message : null };
+      },
+      // El paciente llena/corrige su fecha de nacimiento, talla y peso --
+      // mismos datos que ya puede llenar el coach desde "Editar", pero
+      // disponibles al paciente aunque su cuenta la haya creado el coach
+      // directamente (sin pasar por la "ficha" de autorregistro). Misma
+      // función de Postgres acotada a solo estas columnas, igual que
+      // markExpedienteSubmitted.
+      async updatePatientAntropometricos(birthDate, heightCm, weightKg) {
+        const { error } = await window.CB_SUPA.rpc('update_patient_antropometricos', {
+          p_birth_date: birthDate || null,
+          p_height_cm: heightCm === '' || heightCm == null ? null : parseFloat(heightCm),
+          p_weight_kg: weightKg === '' || weightKg == null ? null : parseFloat(weightKg)
+        });
+        return { error: error ? error.message : null };
+      },
+      async listPrograms(patientId) {
+        const { data, error } = await window.CB_SUPA.from('programs').select('id, name, status, goal, weeks_total, start_date, created_at').eq('patient_id', patientId).order('created_at', { ascending: false });
+        return error ? [] : (data || []);
+      },
+      async getActiveProgram(patientId) {
+        const { data: prog, error } = await window.CB_SUPA.from('programs').select('*').eq('patient_id', patientId).eq('status', 'active').order('created_at', { ascending: false }).limit(1).maybeSingle();
+        if (error || !prog) return null;
+        return this._buildProgramTree(prog, patientId);
+      },
+      async getProgramById(programId, patientId) {
+        const { data: prog, error } = await window.CB_SUPA.from('programs').select('*').eq('id', programId).maybeSingle();
+        if (error || !prog) return null;
+        return this._buildProgramTree(prog, patientId);
+      },
+      async _buildProgramTree(prog, patientId) {
+        const { data: weeks } = await window.CB_SUPA.from('program_weeks').select('id, week_number, block, phase, is_deload, macro_fase').eq('program_id', prog.id).order('week_number');
+        const weekIds = (weeks || []).map(w => w.id);
+        const { data: days } = weekIds.length ? await window.CB_SUPA.from('program_days').select('id, program_week_id, day_index, name, est_duration_min, warmup, cardio, exercise_budget, day_of_week, session_type, scheduled_time, sport_subtype').in('program_week_id', weekIds).order('day_index') : { data: [] };
+        const dayIds = (days || []).map(d => d.id);
+        const { data: exs } = dayIds.length ? await window.CB_SUPA.from('program_exercises').select('id, program_day_id, exercise_id, sets, reps, rir, target_rpe, load, rest_sec, weight_ref, notes, sort, section, pillar, duration_min, role, energy_system, energy_quality, interval_rounds, interval_work_sec, interval_rest_sec, combo_type, combo_group, velocity_zone, zone_level, technique, technique_pause_sec, technique_rounds, technique_mini_reps, technique_drop_pct, exercises(name, muscle_group, pillar, video_url, velocity_category)').in('program_day_id', dayIds) : { data: [] };
+        const { data: logs } = dayIds.length ? await window.CB_SUPA.from('workout_logs').select('program_day_id, week_number').eq('patient_id', patientId) : { data: [] };
+        const doneSet = new Set((logs || []).map(l => l.week_number + '-' + l.program_day_id));
+        const weeksOut = (weeks || []).map(w => ({
+          week: w.week_number, id: w.id, phase: w.phase, block: w.block, macroFase: w.macro_fase,
+          days: (days || []).filter(d => d.program_week_id === w.id).map(d => ({
+            id: d.id, name: d.name, dayIndex: d.day_index, estDurationMin: d.est_duration_min, warmup: d.warmup, cardio: d.cardio, exerciseBudget: d.exercise_budget, dayOfWeek: d.day_of_week, sessionType: d.session_type, scheduledTime: d.scheduled_time, sportSubtype: d.sport_subtype, done: doneSet.has(w.week_number + '-' + d.id),
+            exercises: (exs || []).filter(e => e.program_day_id === d.id).sort((a, b) => {
+              // El "sort" numérico es independiente por sección (calentamiento/principal/enfriamiento
+              // se reindexan cada uno desde 0 -- ver moveEx/dropEx/saveBulkWarmup en el bundle de
+              // coach), así que sin esto un ejercicio principal con sort=0 podía quedar ANTES de
+              // los de calentamiento (también sort=0) en vistas que listan todo junto sin agrupar
+              // por sección, como "Entreno" del paciente.
+              const sa = SECTION_ORDER[a.section || 'principal'] ?? 1;
+              const sb = SECTION_ORDER[b.section || 'principal'] ?? 1;
+              return sa !== sb ? sa - sb : (a.sort || 0) - (b.sort || 0);
+            }).map(e => ({
+              id: e.id, exerciseId: e.exercise_id, sets: e.sets, reps: e.reps, rir: e.rir, targetRpe: e.target_rpe, load: e.load, restSec: e.rest_sec, weightRef: e.weight_ref, notes: e.notes, section: e.section || 'principal', pillar: e.pillar || (e.exercises ? e.exercises.pillar : null) || 'hipertrofia', durationMin: e.duration_min, role: e.role || null, energySystem: e.energy_system || null, energyQuality: e.energy_quality || null, intervalRounds: e.interval_rounds || null, intervalWorkSec: e.interval_work_sec || null, intervalRestSec: e.interval_rest_sec || null, comboType: e.combo_type || 'normal', comboGroup: e.combo_group || null, velocityZone: e.velocity_zone || null, zoneLevel: e.zone_level || null, technique: e.technique || null, techniquePauseSec: e.technique_pause_sec || null, techniqueRounds: e.technique_rounds || null, techniqueMiniReps: e.technique_mini_reps || null, techniqueDropPct: e.technique_drop_pct || null,
+              name: e.exercises ? e.exercises.name : '(ejercicio eliminado)', group: e.exercises ? e.exercises.muscle_group : '', video: e.exercises ? e.exercises.video_url : '', velocityCategory: e.exercises ? e.exercises.velocity_category : null,
+            })),
+          })),
+        }));
+        return { ...prog, weeksTotal: prog.weeks_total, daysPerWeek: prog.days_per_week, startDate: prog.start_date, weeks: weeksOut };
+      },
+      async createProgram(patientId, coachId, cfg) {
+        await window.CB_SUPA.from('programs').update({ status: 'archived' }).eq('patient_id', patientId).eq('status', 'active');
+        const { data: prog, error } = await window.CB_SUPA.from('programs').insert({ patient_id: patientId, coach_id: coachId, name: cfg.name, status: 'active', goal: cfg.goal || 'hipertrofia', level: cfg.level || 'I', weeks_total: cfg.weeksTotal, days_per_week: cfg.daysPerWeek, split: cfg.split, start_date: cfg.startDate, notes: cfg.notes || '' }).select().single();
+        if (error) return { error: error.message };
+        const weekRows = []; for (let w = 1; w <= cfg.weeksTotal; w++) weekRows.push({ program_id: prog.id, patient_id: patientId, coach_id: coachId, week_number: w });
+        const { data: weeks, error: e2 } = await window.CB_SUPA.from('program_weeks').insert(weekRows).select();
+        if (e2) return { error: e2.message };
+        const names = cfg.dayNames || [];
+        // Punto de partida razonable para el calendario semanal -- el coach lo
+        // reacomoda libremente después en la pestaña "Calendario". 1=lunes..7=domingo.
+        const DEFAULT_DOW = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] };
+        const dowForDays = DEFAULT_DOW[cfg.daysPerWeek] || [];
+        const dayRows = [];
+        weeks.forEach(w => { for (let di = 0; di < cfg.daysPerWeek; di++) dayRows.push({ program_week_id: w.id, patient_id: patientId, coach_id: coachId, day_index: di, name: names[di] || ('Día ' + (di + 1)), day_of_week: dowForDays[di] || null }); });
+        const { data: days, error: e3 } = await window.CB_SUPA.from('program_days').insert(dayRows).select();
+        if (e3) return { error: e3.message };
+        // Si se pidió duplicar desde un programa anterior: copiamos los ejercicios de la
+        // ÚLTIMA semana de ese programa (donde quedó el progreso real del paciente) hacia
+        // TODAS las semanas del programa nuevo — mismo punto de partida que "Copiar a las
+        // semanas siguientes", solo que entre programas distintos.
+        if (cfg.duplicateFromProgramId) {
+          const { data: srcWeeks } = await window.CB_SUPA.from('program_weeks').select('id, week_number').eq('program_id', cfg.duplicateFromProgramId).order('week_number', { ascending: false }).limit(1);
+          const srcLastWeek = srcWeeks && srcWeeks[0];
+          if (srcLastWeek) {
+            const { data: srcDays } = await window.CB_SUPA.from('program_days').select('id, day_index').eq('program_week_id', srcLastWeek.id);
+            const srcDayIds = (srcDays || []).map(d => d.id);
+            const { data: srcExs } = srcDayIds.length ? await window.CB_SUPA.from('program_exercises').select('program_day_id, exercise_id, sets, reps, rir, target_rpe, load, rest_sec, weight_ref, notes, sort, section, pillar, duration_min, role, energy_system, energy_quality, interval_rounds, interval_work_sec, interval_rest_sec, combo_type, combo_group, velocity_zone, zone_level, technique, technique_pause_sec, technique_rounds, technique_mini_reps, technique_drop_pct').in('program_day_id', srcDayIds) : { data: [] };
+            const exByDayIndex = {};
+            (srcDays || []).forEach(sd => { exByDayIndex[sd.day_index] = (srcExs || []).filter(e => e.program_day_id === sd.id); });
+            const newRows = [];
+            days.forEach(nd => {
+              (exByDayIndex[nd.day_index] || []).forEach(e => {
+                newRows.push({ program_day_id: nd.id, patient_id: patientId, coach_id: coachId, exercise_id: e.exercise_id, sets: e.sets, reps: e.reps, rir: e.rir, target_rpe: e.target_rpe, load: e.load, rest_sec: e.rest_sec, weight_ref: e.weight_ref, notes: e.notes || '', sort: e.sort, section: e.section || 'principal', pillar: e.pillar || null, duration_min: e.duration_min || null, role: e.role || null, energy_system: e.energy_system || null, energy_quality: e.energy_quality || null, interval_rounds: e.interval_rounds || null, interval_work_sec: e.interval_work_sec || null, interval_rest_sec: e.interval_rest_sec || null, combo_type: e.combo_type || 'normal', combo_group: e.combo_group || null, velocity_zone: e.velocity_zone || null, zone_level: e.zone_level || null, technique: e.technique || null, technique_pause_sec: e.technique_pause_sec || null, technique_rounds: e.technique_rounds || null, technique_mini_reps: e.technique_mini_reps || null, technique_drop_pct: e.technique_drop_pct || null });
+              });
+            });
+            if (newRows.length) { const { error: e4 } = await window.CB_SUPA.from('program_exercises').insert(newRows); if (e4) return { error: 'Programa creado, pero no se pudieron copiar los ejercicios: ' + e4.message, programId: prog.id }; }
+          }
+        }
+        return { error: null, programId: prog.id };
+      },
+      async saveProgramExercise(dayId, patientId, coachId, dx) {
+        const row = { exercise_id: dx.exerciseId, sets: parseInt(dx.sets) || 1, reps: dx.reps, rir: parseInt(dx.rir) || 0, target_rpe: dx.targetRpe === '' || dx.targetRpe == null ? null : parseFloat(dx.targetRpe), load: dx.load || 'moderada', rest_sec: parseInt(dx.restSec) || 60, weight_ref: parseFloat(dx.weightRef) || null, notes: dx.notes || '', section: dx.section || 'principal', pillar: dx.pillar || null, duration_min: dx.durationMin === '' || dx.durationMin == null ? null : parseFloat(dx.durationMin), role: dx.role || null, energy_system: dx.energySystem || null, energy_quality: dx.energyQuality || null, interval_rounds: dx.intervalRounds === '' || dx.intervalRounds == null ? null : parseInt(dx.intervalRounds), interval_work_sec: dx.intervalWorkSec === '' || dx.intervalWorkSec == null ? null : parseInt(dx.intervalWorkSec), interval_rest_sec: dx.intervalRestSec === '' || dx.intervalRestSec == null ? null : parseInt(dx.intervalRestSec), velocity_zone: dx.velocityZone || null, zone_level: dx.zoneLevel || null, combo_type: dx.comboType || 'normal', combo_group: dx.comboType && dx.comboType !== 'normal' ? dx.comboGroup || 'A' : null, technique: dx.technique || null, technique_pause_sec: dx.techniquePauseSec === '' || dx.techniquePauseSec == null ? null : parseInt(dx.techniquePauseSec), technique_rounds: dx.techniqueRounds === '' || dx.techniqueRounds == null ? null : parseInt(dx.techniqueRounds), technique_mini_reps: dx.techniqueMiniReps || null, technique_drop_pct: dx.techniqueDropPct === '' || dx.techniqueDropPct == null ? null : parseInt(dx.techniqueDropPct) };
+        if (dx.id) { const { error } = await window.CB_SUPA.from('program_exercises').update(row).eq('id', dx.id); return { error: error ? error.message : null }; }
+        // Un ejercicio nuevo nunca traía "sort": quedaba null/empatado con otros de su misma
+        // sección, y el orden entre empatados dependía de en qué orden Postgres devolviera las
+        // filas (no garantizado) en vez del orden real en que el coach los agregó. Lo mandamos
+        // al final de su sección para fijar ese orden desde el alta -- EXCEPTO cuando el pilar
+        // tiene un bloque C1-C7 real (bloque principal, Alto rendimiento/Híbrido): ahí se
+        // inserta justo después del último ejercicio de su bloque o de uno anterior, para que
+        // agregar "C2 · Activación" después de ya tener "C5 · Fuerza" no lo mande al final de
+        // la sesión -- sin tocar el orden interno que el coach ya puso a mano con ↑/↓.
+        const { data: existing } = await window.CB_SUPA.from('program_exercises').select('id, sort, pillar').eq('program_day_id', dayId).eq('section', row.section);
+        const sorted = (existing || []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0));
+        const rankOf = p => PILLAR_BLOCK_RANK[p] || 999;
+        const newRank = row.section === 'principal' ? rankOf(row.pillar) : 999;
+        let insertAt = sorted.length;
+        if (newRank < 999) {
+          insertAt = 0;
+          for (const e of sorted) { if (rankOf(e.pillar) <= newRank) insertAt++; else break; }
+        }
+        if (insertAt >= sorted.length) {
+          const nextSort = sorted.reduce((m, e) => Math.max(m, e.sort || 0), -1) + 1;
+          const { error } = await window.CB_SUPA.from('program_exercises').insert({ program_day_id: dayId, patient_id: patientId, coach_id: coachId, sort: nextSort, ...row });
+          return { error: error ? error.message : null };
+        }
+        // Hay que insertarlo a mitad de la lista: se corre el sort de todo lo que queda
+        // después un lugar (misma reorderExercises que ya usan las flechas ↑/↓) para abrir
+        // espacio, y el nuevo ejercicio toma el sort que quedó libre.
+        const freedSort = sorted[insertAt].sort || 0;
+        const shifts = sorted.slice(insertAt).map(e => ({ id: e.id, sort: (e.sort || 0) + 1 }));
+        if (shifts.length) await window.CBS.reorderExercises(shifts);
+        const { error } = await window.CB_SUPA.from('program_exercises').insert({ program_day_id: dayId, patient_id: patientId, coach_id: coachId, sort: freedSort, ...row });
+        return { error: error ? error.message : null };
+      },
+      async reorderExercises(updates) {
+        const results = await Promise.all(updates.map(u => window.CB_SUPA.from('program_exercises').update({ sort: u.sort }).eq('id', u.id)));
+        const firstError = results.find(r => r.error);
+        return { error: firstError ? firstError.error.message : null };
+      },
+      async deleteProgramExercise(id) {
+        const { error } = await window.CB_SUPA.from('program_exercises').delete().eq('id', id);
+        return { error: error ? error.message : null };
+      },
+      async deleteProgram(programId) {
+        // No hay borrado en cascada configurado en la base, así que borramos
+        // manualmente de "hijo" a "padre" antes de borrar el programa en sí.
+        // Estructura real: programs → program_weeks → program_days → program_exercises
+        //                  workout_logs (program_id directo) → set_logs (workout_log_id)
+        const { data: logs, error: logsErr } = await window.CB_SUPA.from('workout_logs').select('id').eq('program_id', programId);
+        if (logsErr) return { error: 'workout_logs (select): ' + logsErr.message };
+        const logIds = (logs || []).map(l => l.id);
+        if (logIds.length) {
+          const { error: setLogsErr } = await window.CB_SUPA.from('set_logs').delete().in('workout_log_id', logIds);
+          if (setLogsErr) return { error: 'set_logs: ' + setLogsErr.message };
+        }
+        if (logIds.length) {
+          const { error: wlErr } = await window.CB_SUPA.from('workout_logs').delete().eq('program_id', programId).select();
+          if (wlErr) return { error: 'workout_logs: ' + wlErr.message };
+        }
+        const { error: vtErr } = await window.CB_SUPA.from('volume_targets').delete().eq('program_id', programId);
+        if (vtErr) return { error: 'volume_targets: ' + vtErr.message };
+        const { data: weeks, error: weeksErr } = await window.CB_SUPA.from('program_weeks').select('id').eq('program_id', programId);
+        if (weeksErr) return { error: 'program_weeks (select): ' + weeksErr.message };
+        const weekIds = (weeks || []).map(w => w.id);
+        if (weekIds.length) {
+          const { data: days, error: daysErr } = await window.CB_SUPA.from('program_days').select('id').in('program_week_id', weekIds);
+          if (daysErr) return { error: 'program_days (select): ' + daysErr.message };
+          const dayIds = (days || []).map(d => d.id);
+          if (dayIds.length) {
+            const { error: pdeErr } = await window.CB_SUPA.from('program_exercises').delete().in('program_day_id', dayIds);
+            if (pdeErr) return { error: 'program_exercises: ' + pdeErr.message };
+          }
+          const { error: pdErr } = await window.CB_SUPA.from('program_days').delete().in('program_week_id', weekIds);
+          if (pdErr) return { error: 'program_days: ' + pdErr.message };
+          const { error: pwErr } = await window.CB_SUPA.from('program_weeks').delete().eq('program_id', programId);
+          if (pwErr) return { error: 'program_weeks: ' + pwErr.message };
+        }
+        // Verificación final: si sigue habiendo workout_logs colgando (ej. por RLS
+        // bloqueando el delete silenciosamente), lo decimos explícito en vez de
+        // dejar que truene el constraint sin explicación.
+        const { data: remaining } = await window.CB_SUPA.from('workout_logs').select('id').eq('program_id', programId).limit(1);
+        if (remaining && remaining.length) {
+          return { error: 'No se pudieron borrar las sesiones de entrenamiento de este programa (probablemente por permisos/RLS en la tabla workout_logs para el rol coach). Revisa las políticas de Row Level Security de esa tabla en Supabase.' };
+        }
+        const { error } = await window.CB_SUPA.from('programs').delete().eq('id', programId);
+        return { error: error ? error.message : null };
+      },
+
+      // ====== Módulo 4b · Dosificación, Periodización, reparto por sesión ======
+      async getDosificacionData(programId) {
+        const { data: vt } = await window.CB_SUPA.from('volume_targets').select('muscle_group, priority, min_sets, max_sets, target_sets').eq('program_id', programId);
+        const volumeTargets = {}; (vt || []).forEach(r => volumeTargets[r.muscle_group] = r);
+        const { data: dp } = await window.CB_SUPA.from('day_plan').select('week_number, day_index, muscle_group, sets').eq('program_id', programId);
+        const dayPlan = {}; (dp || []).forEach(r => { const k = r.week_number + '-' + r.day_index; if (!dayPlan[k]) dayPlan[k] = {}; dayPlan[k][r.muscle_group] = r.sets; });
+        const { data: wk } = await window.CB_SUPA.from('program_weeks').select('week_number, target_sets').eq('program_id', programId);
+        const weekTargets = {}; (wk || []).forEach(r => { if (r.target_sets != null) weekTargets[r.week_number] = r.target_sets; });
+        return { volumeTargets, dayPlan, weekTargets };
+      },
+      async setVolumeTarget(programId, patientId, coachId, muscleGroup, patch) {
+        const { data: existing } = await window.CB_SUPA.from('volume_targets').select('id').eq('program_id', programId).eq('muscle_group', muscleGroup).maybeSingle();
+        if (existing) { const { error } = await window.CB_SUPA.from('volume_targets').update(patch).eq('id', existing.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('volume_targets').insert({ program_id: programId, patient_id: patientId, coach_id: coachId, muscle_group: muscleGroup, ...patch });
+        return { error: error ? error.message : null };
+      },
+      async setDayPlanCell(programId, patientId, coachId, weekNumber, dayIndex, muscleGroup, sets) {
+        const { data: existing } = await window.CB_SUPA.from('day_plan').select('id').eq('program_id', programId).eq('week_number', weekNumber).eq('day_index', dayIndex).eq('muscle_group', muscleGroup).maybeSingle();
+        if (existing) { const { error } = await window.CB_SUPA.from('day_plan').update({ sets }).eq('id', existing.id); return { error: error ? error.message : null }; }
+        const { error } = await window.CB_SUPA.from('day_plan').insert({ program_id: programId, patient_id: patientId, coach_id: coachId, week_number: weekNumber, day_index: dayIndex, muscle_group: muscleGroup, sets });
+        return { error: error ? error.message : null };
+      },
+      async propagateDayPlan(programId, patientId, coachId, baseCells, targetWeeks, pct, fromWeek) {
+        // baseCells: [{dayIndex, muscleGroup, sets}] de la semana de referencia (solo valores > 0)
+        const rows = [];
+        targetWeeks.forEach(w => {
+          const factor = Math.pow(1 + (pct || 0) / 100, w - fromWeek);
+          baseCells.forEach(c => rows.push({ program_id: programId, patient_id: patientId, coach_id: coachId, week_number: w, day_index: c.dayIndex, muscle_group: c.muscleGroup, sets: Math.round(c.sets * factor) }));
+        });
+        if (!rows.length) return { error: null };
+        const { error } = await window.CB_SUPA.from('day_plan').upsert(rows, { onConflict: 'program_id,week_number,day_index,muscle_group' });
+        return { error: error ? error.message : null };
+      },
+      async propagateProgramExercises(targetDayIds, rows) {
+        // Copia el programa de ejercicios de una semana hacia otras: reemplaza (borra + inserta) en las semanas destino.
+        if (targetDayIds.length) { const { error: delErr } = await window.CB_SUPA.from('program_exercises').delete().in('program_day_id', targetDayIds); if (delErr) return { error: delErr.message }; }
+        if (rows.length) { const { error } = await window.CB_SUPA.from('program_exercises').insert(rows); if (error) return { error: error.message }; }
+        return { error: null };
+      },
+      async setWeekMeta(weekId, patch) {
+        const { error } = await window.CB_SUPA.from('program_weeks').update(patch).eq('id', weekId);
+        return { error: error ? error.message : null };
+      },
+      async setProgramMeta(programId, patch) {
+        const { error } = await window.CB_SUPA.from('programs').update(patch).eq('id', programId);
+        return { error: error ? error.message : null };
+      },
+      async renameProgramDays(programId, weekIds, names) {
+        let firstError = null;
+        for (let di = 0; di < names.length; di++) { const { error } = await window.CB_SUPA.from('program_days').update({ name: names[di] }).in('program_week_id', weekIds).eq('day_index', di); if (error && !firstError) firstError = error.message; }
+        return { error: firstError };
+      },
+      // Sesión extra en el mismo día de la semana (ej. fuerza en la mañana +
+      // sparring en la tarde) -- se agrega a TODAS las semanas del programa de
+      // una vez, para que quede consistente semana a semana. `rows` ya trae el
+      // day_index correcto por semana (calculado en el cliente, que ya tiene
+      // program.weeks cargado) para no pisar un día existente.
+      async bulkInsertProgramDays(rows) {
+        const { data, error } = await window.CB_SUPA.from('program_days').insert(rows).select();
+        return { error: error ? error.message : null, days: data };
+      },
+      // Borra UNA sola sesión (la de la semana que se está viendo), no todo el
+      // bloque -- si el coach quiere quitarla de todas las semanas, la borra
+      // semana por semana desde el Calendario.
+      async deleteProgramDay(dayId) {
+        const { error: e1 } = await window.CB_SUPA.from('program_exercises').delete().eq('program_day_id', dayId);
+        if (e1) return { error: e1.message };
+        const { error } = await window.CB_SUPA.from('program_days').delete().eq('id', dayId);
+        return { error: error ? error.message : null };
+      },
+      async bulkUpdateWeeks(weekPatches) { // [{id, ...patch}]
+        let firstError = null;
+        for (const w of weekPatches) { const { id, ...patch } = w; const { error } = await window.CB_SUPA.from('program_weeks').update(patch).eq('id', id); if (error && !firstError) firstError = error.message; }
+        return { error: firstError };
+      },
+      async setDayMeta(dayId, patch) {
+        const { error } = await window.CB_SUPA.from('program_days').update(patch).eq('id', dayId);
+        return { error: error ? error.message : null };
+      },
+
+      // ====== Módulo 4c · Registro real del paciente (workout_logs / set_logs) ======
+      async listWorkoutLogs(programId) {
+        // program_exercises se incluye anidado vía program_days (comparten FK program_day_id)
+        // para poder comparar, por ejercicio, lo realmente registrado (set_logs) contra lo
+        // prescrito esa semana (bloque de carga/reps/RIR objetivo) sin una segunda consulta --
+        // usado por las sugerencias de sobrecarga progresiva en Analítica.
+        const { data, error } = await window.CB_SUPA.from('workout_logs').select('id, program_day_id, week_number, date, session_rpe, duration_min, notes, program_days(name, program_exercises(exercise_id, load, reps, rir, sets)), set_logs(exercise_id, set_number, weight_kg, reps, rir, velocity_ms, exercises(name, muscle_group))').eq('program_id', programId).order('date', { ascending: false });
+        if (error) return [];
+        return data.map(l => {
+          const rxByExercise = {};
+          (l.program_days && l.program_days.program_exercises || []).forEach(e => { rxByExercise[e.exercise_id] = e; });
+          return { ...l, dayName: l.program_days ? l.program_days.name : '', rxByExercise, sets: (l.set_logs || []).sort((a, b) => a.set_number - b.set_number) };
+        });
+      },
+      async getWorkoutLog(programDayId, weekNumber, patientId) {
+        // { loadError: true } = no se pudo leer; null = de verdad no hay registro. No son lo mismo.
+        const { data: log, error } = await window.CB_SUPA.from('workout_logs').select('*').eq('program_day_id', programDayId).eq('week_number', weekNumber).eq('patient_id', patientId).maybeSingle();
+        if (error) return { loadError: true };
+        if (!log) return null;
+        const { data: sets, error: setsErr } = await window.CB_SUPA.from('set_logs').select('exercise_id, set_number, weight_kg, reps, rir, velocity_ms').eq('workout_log_id', log.id);
+        if (setsErr) return { loadError: true };
+        return { ...log, sets: sets || [] };
+      },
+      async _saveWorkoutSessionOnline(patientId, coachId, programId, dayId, weekNumber, session) {
+        // session: { date, sessionRpe, durationMin, notes, sets: [{exerciseId, setNumber, weightKg, reps, rir}] }
+        const { data: existing, error: exErr } = await window.CB_SUPA.from('workout_logs').select('id').eq('program_day_id', dayId).eq('week_number', weekNumber).eq('patient_id', patientId).maybeSingle();
+        if (exErr) return { error: exErr.message };
+        let logId = existing && existing.id;
+        const row = { patient_id: patientId, coach_id: coachId, program_id: programId, program_day_id: dayId, week_number: weekNumber, date: session.date, session_rpe: session.sessionRpe || null, duration_min: session.durationMin || null, notes: session.notes || '', cardio_min: session.cardioMin || null, cardio_rpe: session.cardioRpe || null };
+        if (logId) { const { error } = await window.CB_SUPA.from('workout_logs').update(row).eq('id', logId); if (error) return { error: error.message }; }
+        else { const { data, error } = await window.CB_SUPA.from('workout_logs').insert(row).select().single(); if (error) return { error: error.message }; logId = data.id; }
+        const { error: delErr } = await window.CB_SUPA.from('set_logs').delete().eq('workout_log_id', logId);
+        if (delErr) return { error: delErr.message };
+        const rows = (session.sets || []).map(s => ({ workout_log_id: logId, patient_id: patientId, coach_id: coachId, exercise_id: s.exerciseId, set_number: s.setNumber, weight_kg: s.weightKg === '' ? null : parseFloat(s.weightKg), reps: s.reps === '' ? null : parseInt(s.reps), rir: s.rir === '' ? null : parseInt(s.rir), velocity_ms: s.velocityMs === '' || s.velocityMs == null ? null : parseFloat(s.velocityMs) }));
+        if (rows.length) { const { error } = await window.CB_SUPA.from('set_logs').insert(rows); if (error) return { error: error.message }; }
+        // Actualizar weight_ref automáticamente con el peso máximo usado por ejercicio
+        const byExercise = {};
+        (session.sets || []).forEach(s => {
+          const w = parseFloat(s.weightKg);
+          if (!isNaN(w) && w > 0) {
+            if (!byExercise[s.exerciseId] || w > byExercise[s.exerciseId]) byExercise[s.exerciseId] = w;
+          }
+        });
+        for (const [exerciseId, maxW] of Object.entries(byExercise)) {
+          await window.CB_SUPA.from('program_exercises').update({ weight_ref: maxW }).eq('program_day_id', dayId).eq('exercise_id', exerciseId).eq('patient_id', patientId);
+        }
+        return { error: null, logId };
+      },
+      // ====== Registro de entrenamiento resistente a mala señal ======
+      // Si el paciente está sin conexión (o falla el envío por red), la sesión NO se pierde:
+      // se guarda en el propio teléfono y se reintenta sola en cuanto haya señal otra vez.
+      async saveWorkoutSession(patientId, coachId, programId, dayId, weekNumber, session) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          this._queueWorkoutSessionOffline(patientId, coachId, programId, dayId, weekNumber, session);
+          return { error: null, queuedOffline: true };
+        }
+        try {
+          const res = await this._saveWorkoutSessionOnline(patientId, coachId, programId, dayId, weekNumber, session);
+          if (res.error && this._isNetworkError(res.error)) {
+            this._queueWorkoutSessionOffline(patientId, coachId, programId, dayId, weekNumber, session);
+            return { error: null, queuedOffline: true };
+          }
+          // Ya quedó guardado lo más reciente: si había una versión vieja de ESTA sesión en la
+          // fila sin señal, se quita -- si no, al reabrir la app se mandaba encima de lo nuevo.
+          if (!res.error) this._dropPending('cb_pending_workout_sessions', x => x.patientId === patientId && x.dayId === dayId && x.weekNumber === weekNumber);
+          return res;
+        } catch (e) {
+          // Una falla de red real puede llegar como throw (poco común) o como {error} devuelto
+          // (lo normal con Supabase, ver _isNetworkError arriba) -- cubrimos ambos casos.
+          this._queueWorkoutSessionOffline(patientId, coachId, programId, dayId, weekNumber, session);
+          return { error: null, queuedOffline: true };
+        }
+      },
+      _queueWorkoutSessionOffline(patientId, coachId, programId, dayId, weekNumber, session) {
+        const key = 'cb_pending_workout_sessions';
+        // Solo la versión más reciente de cada sesión (el autoguardado encola una por cambio).
+        this._dropPending(key, x => x.patientId === patientId && x.dayId === dayId && x.weekNumber === weekNumber);
+        let queue = [];
+        try { queue = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { queue = []; }
+        queue.push({
+          id: Date.now() + '-' + Math.random().toString(36).slice(2),
+          patientId, coachId, programId, dayId, weekNumber, session,
+          queuedAt: new Date().toISOString()
+        });
+        try { localStorage.setItem(key, JSON.stringify(queue)); } catch (e) { /* almacenamiento lleno u otro fallo — no hay más que hacer aquí */ }
+      },
+      pendingWorkoutSessionsCount() {
+        try { return (JSON.parse(localStorage.getItem('cb_pending_workout_sessions') || '[]')).length; } catch (e) { return 0; }
+      },
+      // Reintenta mandar todo lo que quedó guardado en el teléfono. Se llama sola cuando
+      // vuelve la señal; también se puede llamar manualmente si hace falta.
+      async syncPendingWorkoutSessions() {
+        return this._syncPending('cb_pending_workout_sessions', x => this._saveWorkoutSessionOnline(x.patientId, x.coachId, x.programId, x.dayId, x.weekNumber, x.session));
+      },
+    };
+  </script>
+<style>/* latin-ext */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("bundle/fonts/dm-sans-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+  * { margin: 0; padding: 0; }
+  html, body { font-family: 'DM Sans', -apple-system, 'Segoe UI', sans-serif; background: #FAFAFA; color: #18181B; }
+  button, input, select, textarea { font-family: inherit; }
+  input:focus, select:focus, textarea:focus { border-color: #10B981 !important; box-shadow: 0 0 0 3px rgba(16,185,129,0.13); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #D4D4D8; border-radius: 9999px; border: 2px solid #FAFAFA; }
+  #root { min-height: 100vh; }
+  .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: #71717A; font-size: 14px; }
+
+  /* Identidades visuales opcionales (Pulso / Constelación) — el paciente las
+     elige desde el botón junto al de modo claro/oscuro. Solo tienen efecto
+     visible en modo oscuro; cbColors ya se encarga de eso (ver applyCbStyle),
+     aquí solo van los detalles que no son color: brillo, tipografía y forma. */
+  body[data-cb-style="pulso"] .cb-card { box-shadow: 0 0 28px -14px rgba(47,232,166,.35) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  body[data-cb-style="pulso"] .cb-btn { box-shadow: 0 4px 16px -6px rgba(47,232,166,.45); }
+  body[data-cb-style="constelacion"] * { font-family: 'Rajdhani', -apple-system, sans-serif !important; }
+  body[data-cb-style="constelacion"] .cb-card {
+    border-radius: 4px !important; position: relative;
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+  body[data-cb-style="constelacion"] .cb-card::before,
+  body[data-cb-style="constelacion"] .cb-card::after { content: ''; position: absolute; width: 10px; height: 10px; pointer-events: none; }
+  body[data-cb-style="constelacion"] .cb-card::before { top: -1px; left: -1px; border-top: 2px solid #4CE0D4; border-left: 2px solid #4CE0D4; }
+  body[data-cb-style="constelacion"] .cb-card::after { bottom: -1px; right: -1px; border-bottom: 2px solid #4CE0D4; border-right: 2px solid #4CE0D4; }
+
+  /* Diagrama orbital de Constelación: el anillo de kcal se vuelve un núcleo
+     con tres satélites (proteína/carbo/grasa) girando -- solo decorativo el
+     giro, el número real va en el núcleo. Mismo tamaño (92px) que el anillo
+     clásico que reemplaza, para no mover el layout de CNutrition/CHome. */
+  .morbit-wrap { position: relative; width: 92px; height: 92px; flex-shrink: 0; }
+  .morbit-guide { position: absolute; top: 50%; left: 50%; border-radius: 50%; border: 1px dashed; transform: translate(-50%,-50%); }
+  .morbit-guide.r1 { width: 40px; height: 40px; border-color: rgba(76,224,212,.35); }
+  .morbit-guide.r2 { width: 62px; height: 62px; border-color: rgba(255,180,84,.3); }
+  .morbit-guide.r3 { width: 84px; height: 84px; border-color: rgba(185,140,255,.28); }
+  .morbit-ring { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+  .morbit-ring.r1 { width: 40px; height: 40px; }
+  .morbit-ring.r2 { width: 62px; height: 62px; }
+  .morbit-ring.r3 { width: 84px; height: 84px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .morbit-ring.r1 { animation: cbmspin 7s linear infinite; }
+    .morbit-ring.r2 { animation: cbmspin 13s linear infinite reverse; }
+    .morbit-ring.r3 { animation: cbmspin 21s linear infinite; }
+  }
+  @keyframes cbmspin { from { transform: translate(-50%,-50%) rotate(0deg); } to { transform: translate(-50%,-50%) rotate(360deg); } }
+  .morbit-ring .sat { position: absolute; top: -2.5px; left: 50%; transform: translate(-50%,0); width: 5px; height: 5px; border-radius: 50%; }
+  .morbit-ring.r1 .sat { background: #4CE0D4; box-shadow: 0 0 5px #4CE0D4; }
+  .morbit-ring.r2 .sat { background: #FFB454; box-shadow: 0 0 5px #FFB454; }
+  .morbit-ring.r3 .sat { background: #B98CFF; box-shadow: 0 0 5px #B98CFF; }
+  .morbit-nucleus {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 62px; height: 62px; border-radius: 50%;
+    background: rgba(13,22,32,.85); border: 1.5px solid #4CE0D4; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 2; box-shadow: 0 0 14px rgba(76,224,212,.3) inset;
+  }
+  .morbit-nucleus .n { font-family: 'Share Tech Mono', monospace !important; font-weight: 700; font-size: 15px; color: #4CE0D4; line-height: 1; text-shadow: 0 0 6px rgba(76,224,212,.6); }
+  .morbit-nucleus .u { font-size: 8px; color: #6E8E96; letter-spacing: .05em; margin-top: 2px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">
+</head>
+<body>
+
+<div id="root"><div class="boot">Cargando Corbella Balance…</div></div>
+<script>
+  // Con señal débil, un solo <script> que falla puede disparar este evento
+  // varias veces seguidas (reintentos de cbLoadScript) -- en vez de llenar la
+  // pantalla con la misma línea repetida (que se ve como que "todo" está roto),
+  // la colapsamos en un contador.
+  var __cbLastErrLine = '';
+  var __cbErrRepeat = 0;
+  // La caja roja con el error técnico ya NO se le muestra a los pacientes: asusta y casi
+  // siempre es un tropiezo menor (o algo del propio navegador del celular) que no impide
+  // usar la app. Sigue disponible para diagnosticar: abrir la app con ?debug=1 al final de
+  // la dirección (se queda activado en ese dispositivo) o ?debug=0 para apagarlo.
+  var __cbDebug = false;
+  try {
+    var __q = (location.search.match(/[?&]debug=([01])/) || [])[1];
+    if (__q === '1') localStorage.setItem('cb_debug', '1');
+    if (__q === '0') localStorage.removeItem('cb_debug');
+    // El coach SIEMPRE ve los errores (cb_last_role la deja guardada el login); los pacientes no.
+    __cbDebug = localStorage.getItem('cb_debug') === '1' || localStorage.getItem('cb_last_role') === 'coach';
+  } catch (err) {}
+  window.addEventListener('error', function(e) {
+    try { console.error('[app]', e.message || e.type, e.filename ? e.filename + ':' + e.lineno : ''); } catch (x) {}
+    if (!__cbDebug) return;
+    var p = document.body || document.documentElement;
+    var d = document.getElementById('__cb_err') || p.appendChild(document.createElement('div'));
+    d.id = '__cb_err';
+    d.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;font:12px/1.4 ui-monospace,monospace;background:#2a1215;color:#ff8a80;padding:10px 14px;border-radius:8px;border:1px solid #5c2b2e;z-index:99999;white-space:pre-wrap;max-height:40vh;overflow:auto';
+    var line = '[app] ' + (e.message || e.type) +
+      (e.filename ? ' (' + e.filename.slice(0, 60) + ':' + e.lineno + ')' : '') +
+      (e.error && e.error.stack ? String.fromCharCode(10) + e.error.stack.split(String.fromCharCode(10)).slice(1, 5).join(String.fromCharCode(10)) : '');
+    if (line === __cbLastErrLine) {
+      __cbErrRepeat++;
+      d.textContent = d.textContent.replace(/( x\d+)?$/, ' x' + (__cbErrRepeat + 1));
+    } else {
+      __cbLastErrLine = line;
+      __cbErrRepeat = 0;
+      d.textContent = (d.textContent ? d.textContent + String.fromCharCode(10) : '') + line;
+    }
+  }, true);
+
+  // Crea un <script> real; si falla la descarga (señal débil, 404, etc.), reintenta unas
+  // veces con una pequeña espera antes de rendirse -- y si se agotan los intentos, NO lanza
+  // excepción: solo deja log y resuelve false, para que el resto de módulos pueda seguir
+  // cargando en vez de quedarse todo detenido por un solo recurso que no llegó.
+  function cbLoadScript(src, attemptsLeft) {
+    if (attemptsLeft === undefined) attemptsLeft = 3;
+    return new Promise(function(resolve) {
+      function tryOnce(remaining) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = function() { resolve(true); };
+        s.onerror = function() {
+          s.remove();
+          if (remaining > 1) {
+            setTimeout(function() { tryOnce(remaining - 1); }, 700);
+          } else {
+            console.error('[app] no se pudo cargar: ' + src);
+            resolve(false);
+          }
+        };
+        document.body.appendChild(s);
+      }
+      tryOnce(attemptsLeft);
+    });
+  }
+
+  // Carga la lista en orden (cada módulo puede depender del anterior), pero un fallo
+  // definitivo en uno no detiene a los siguientes.
+  async function cbLoadSequential(list) {
+    for (var i = 0; i < list.length; i++) {
+      await cbLoadScript(list[i]);
+    }
+  }
+
+  // El panel de coach ("Panel Admin: shell" + "expediente de cliente") pesa ~650KB de JS
+  // sin usar y solo lo usa UNA cuenta (la del coach) -- si la última vez que este
+  // dispositivo abrió la app supimos que era un paciente, nos lo saltamos aquí (menos CPU,
+  // menos memoria) y login_enrutamiento.js lo pide bajo demanda si de verdad hiciera falta
+  // (cuenta compartida, cambio de rol, o primera vez que no hay pista todavía -- ver
+  // window.__cbLoadAdminChunks). Si algo sale mal leyendo la pista, isPatientHint queda
+  // false y se carga todo como antes: nunca es una dependencia de corrección, solo de
+  // velocidad.
+  var isPatientHint = false;
+  try { isPatientHint = localStorage.getItem('cb_last_role') === 'patient'; } catch (e) {}
+
+  var ADMIN_CHUNKS = ['bundle/dist/panel_admin_shell.js', 'bundle/dist/panel_admin_expediente.js'];
+  var adminChunksPromise = null;
+  window.__cbLoadAdminChunks = function() {
+    if (!adminChunksPromise) {
+      adminChunksPromise = (async function() {
+        for (var i = 0; i < ADMIN_CHUNKS.length; i++) {
+          if (document.querySelector('script[src="' + ADMIN_CHUNKS[i] + '"]')) continue; // ya estaba cargado
+          // Si no se pudo bajar, se olvida el intento para que "Reintentar" vuelva a pedirlo.
+          if (!(await cbLoadScript(ADMIN_CHUNKS[i]))) { adminChunksPromise = null; return; }
+        }
+      })();
+    }
+    return adminChunksPromise;
+  };
+
+  // catalogo_completo.js/datos_semilla.js (window.CB_CATALOG/CB_SEED) quedaron sin uso:
+  // el catálogo real de alimentos ya viene de Supabase (window.CBS.listFoods()), y el
+  // único lugar que leía CB_SEED (CB.db dentro de store_legacy.js) era un componente
+  // (TrainHistory) que nunca se renderiza en ningún lado. Confirmado por búsqueda en
+  // todo el código antes de quitarlos del arranque -- dejan de descargarse para
+  // absolutamente todos, pacientes y coach, sin ningún cambio de comportamiento.
+  var toLoad = [
+    'bundle/vendor/react.production.min.js',
+    'bundle/vendor/react-dom.production.min.js',
+    'bundle/dist/store_legacy.js',
+    'bundle/dist/ui_compartida.js',
+    'bundle/dist/app_cliente.js',
+  ];
+  if (!isPatientHint) toLoad = toLoad.concat(ADMIN_CHUNKS);
+  toLoad.push('bundle/dist/login_enrutamiento.js');
+
+  // Si con señal débil algún módulo necesario (ej. login_enrutamiento.js, que
+  // es el que finalmente monta React) se quedó sin cargar después de sus 3
+  // reintentos, antes la pantalla se quedaba en "Cargando..." para siempre,
+  // sin avisar nada más que el cartel de errores -- ahora, si React nunca
+  // llegó a montar, cambiamos ese mensaje por uno claro con un botón para
+  // reintentar.
+  cbLoadSequential(toLoad).then(function() {
+    if (document.querySelector('#root .boot')) {
+      document.getElementById('root').innerHTML =
+        '<div style="max-width:320px;margin:120px auto 0;text-align:center;font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:#333;padding:0 20px;">' +
+        'No se pudo cargar la app. Puede ser tu señal -- revisa tu conexión e intenta de nuevo.' +
+        '<br><br><button onclick="location.reload()" style="background:#10B981;color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:15px;font-weight:600;">Reintentar</button>' +
+        '</div>';
+    }
+  });
+</script>
+</body></html>
