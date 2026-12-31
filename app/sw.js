@@ -116,8 +116,8 @@ self.addEventListener('push', event => {
   const title = data.title || 'Corbella Balance';
   const options = {
     body: data.body || '',
-    icon: data.icon || '/icon-192.png',
-    badge: data.badge || '/icon-192.png',
+    icon: data.icon || 'corbella-icon-192.png',
+    badge: data.badge || 'corbella-icon-192.png',
     data: { url: data.url || '/' },
     tag: data.tag || undefined, // mismo tag = agrupa/reemplaza notificaciones repetidas (ej. varios mensajes seguidos)
   };
