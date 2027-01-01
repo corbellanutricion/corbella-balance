@@ -1,460 +1,326 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-MX">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#fbfaf7">
-<style>html{background:#fbfaf7}</style>
-<title>Corbella Balance | Nutrición y Entrenamiento en Querétaro</title>
-<meta name="description" content="Planes de nutrición y entrenamiento en Querétaro, presenciales y en línea. Coaching personalizado con Azael López Corbella, nutriólogo certificado.">
-<meta property="og:title" content="Corbella Balance — Nutrición y Entrenamiento">
-<meta property="og:description" content="Planes de nutrición y entrenamiento en Querétaro, presenciales y en línea.">
+<meta name="theme-color" content="#ffffff">
+<title>Corbella Balance | Nutrición y entrenamiento en línea</title>
+<meta name="description" content="Nutrición y entrenamiento en línea, en un solo plan, con Azael López Corbella, nutriólogo y entrenador. Sigues tus comidas, tus sesiones y tu avance en la app.">
+<meta property="og:title" content="Corbella Balance, nutrición y entrenamiento en línea">
+<meta property="og:description" content="Tu nutrición y tu entrenamiento, en un solo plan y en línea.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://corbellabalance.com">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<meta property="og:image" content="https://corbellabalance.com/img/compartir.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="es_MX">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico?v=2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="image" href="img/hero.webp">
-<link rel="stylesheet" href="styles.css">
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap"></noscript>
-<noscript><style>.reveal{opacity:1!important;transform:none!important;}</style></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 
-<header id="site-header">
-  <div class="wrap nav">
-    <a class="logo" href="#inicio">
-      <span class="logo-mark">CB</span>
-      Corbella Balance
-    </a>
-    <nav class="nav-links">
-      <a href="#inicio">Inicio</a>
-      <a href="#testimonios">Resultados</a>
-      <a href="#metodo">Método</a>
+<a class="saltar" href="#contenido">Ir al contenido</a>
+
+<header class="barra" id="barra">
+  <div class="ancho">
+    <a class="marca" href="#inicio"><span>CB</span>Corbella Balance</a>
+    <nav id="menu" aria-label="Secciones">
+      <a href="#resultados">Resultados</a>
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#programa">La app</a>
+      <a href="#planes">Planes</a>
       <a href="#sobre-mi">Sobre mí</a>
-      <a href="#app">App</a>
-      <a href="#programas">Programas</a>
-      <a href="#asesorias">Asesorías</a>
-      <a href="#contacto">Contacto</a>
+      <a class="cliente" href="https://corbellanutricion.github.io/APP-CORBELLA-BALANCE-/" target="_blank" rel="noopener">Ya soy cliente</a>
     </nav>
-    <div class="nav-cta">
-      <a class="btn btn-outline" href="https://instagram.com/corbella_balance" target="_blank" rel="noopener">Instagram</a>
-      <a class="btn btn-solid" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20quiero%20agendar%20mi%20evaluaci%C3%B3n%20inicial." target="_blank" rel="noopener">Agenda tu evaluación</a>
-    </div>
-    <button class="nav-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false">
-      <span></span>
-    </button>
+    <a class="boton chico" href="#agenda"><span>Agenda<span class="solo-ancho"> tu evaluación</span></span></a>
+    <button class="abre-menu" id="abreMenu" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu"><i></i></button>
   </div>
 </header>
 
-<main>
+<main id="contenido">
 
-  <section class="hero" id="inicio">
-    <div class="wrap hero-inner">
-      <div class="hero-grid">
-        <div>
-          <p class="badge">Nutrición · Hipertrofia · Rendimiento</p>
-          <h1>¿List@ para tu <span class="accent">cambio</span>?<br>Entrena con estructura.</h1>
-          <p class="lede">Planes de nutrición y entrenamiento que unen la disciplina de la hipertrofia y el rendimiento deportivo con una vida diaria sostenible — sin extremos, sin dietas de moda.</p>
-          <div class="hero-actions">
-            <a class="btn btn-solid" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20quiero%20agendar%20mi%20evaluaci%C3%B3n%20inicial." target="_blank" rel="noopener">Agenda tu evaluación →</a>
-            <a class="btn btn-outline" href="#testimonios">Ver resultados reales</a>
-          </div>
-          <div class="stat-row">
-            <div class="stat"><b>3–12</b><span>Meses de acompañamiento</span></div>
-            <div class="stat"><b>100%</b><span>Planes personalizados</span></div>
-          </div>
+  <!-- 1. Qué es y para quién -->
+  <section class="inicio" id="inicio">
+    <div class="ancho">
+      <div class="inicio-texto">
+        <h1>Tu nutrición y tu entrenamiento, en un solo plan</h1>
+        <p class="entrada">Un nutriólogo suele darte un plan que no cabe en tu semana de gimnasio. Un entrenador te pide un rendimiento que tu comida no sostiene. Yo llevo las dos partes y las ajusto contigo.</p>
+        <div class="acciones">
+          <a class="boton" href="#agenda">Agenda tu evaluación</a>
+          <a class="enlace" href="#planes">Ver planes y precios</a>
         </div>
-        <div class="hero-photo-wrap">
-          <div class="hero-frame"></div>
-          <div class="hero-photo">
-            <img src="img/hero.webp" width="640" height="381" alt="Azael López Corbella tomando medidas antropométricas a una paciente" fetchpriority="high">
-          </div>
-        </div>
+        <p class="donde">Todo es en línea, desde donde estés.</p>
       </div>
-    </div>
-    <svg class="hero-wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
-      <path fill="#1b1913" d="M0,32 C240,80 480,0 720,16 C960,32 1200,72 1440,32 L1440,80 L0,80 Z"></path>
-    </svg>
-  </section>
-
-  <section class="section-pad testimonios-section" id="testimonios">
-    <div class="wrap">
-      <div class="section-head center reveal">
-        <p class="badge on-dark">Resultados reales</p>
-        <h2>Lo que dicen quienes ya viven en balance</h2>
-        <p>Sin filtros, sin promesas vacías — solo el trabajo constante de quienes ya lo lograron.</p>
-      </div>
-      <div class="testi-scroll">
-        <div class="testi-card reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame">
-              <img src="img/testimonio-iracema-antes.webp" width="360" height="768" alt="Iracema, antes" loading="lazy">
-              <span class="foto-label">Antes</span>
-            </div>
-            <div class="foto-frame">
-              <img src="img/testimonio-iracema-despues.webp" width="360" height="752" alt="Iracema, después" loading="lazy">
-              <span class="foto-label">Después</span>
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;Empecé sin plan de alimentación, solo con una rutina básica — cuando sumamos la nutrición, todo cambió. Fue un cambio físico radical, y hoy no dejo el gym ni lo voy a dejar.&rdquo;</blockquote>
-          <cite>— Iracema E. · nutrición y entrenamiento · 1 año</cite>
-        </div>
-        <div class="testi-card reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame">
-              <img src="img/testimonio-edith-antes.webp" width="360" height="525" alt="Edith, antes" loading="lazy">
-              <span class="foto-label">Antes</span>
-            </div>
-            <div class="foto-frame">
-              <img src="img/testimonio-edith-despues.webp" width="360" height="639" alt="Edith, después" loading="lazy">
-              <span class="foto-label">Después</span>
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;No solo bajé de peso — volví a talla M, una talla que no usaba desde hacía 8 años. Recuperé una seguridad en mí misma que no esperaba encontrar en el proceso.&rdquo;</blockquote>
-          <cite>— Edith F. · pérdida de peso y hábitos · 1 año+</cite>
-        </div>
-        <div class="testi-card reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame">
-              <img src="img/testimonio-jesus-antes.webp" width="360" height="479" alt="Jesús, antes" loading="lazy">
-              <span class="foto-label">Antes</span>
-            </div>
-            <div class="foto-frame">
-              <img src="img/testimonio-jesus-despues.webp" width="360" height="365" alt="Jesús, después" loading="lazy">
-              <span class="foto-label">Después</span>
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;Mi objetivo era recomposición corporal, y eso fue justo lo que pasó: el músculo se quedó y la grasa se fue. Lo que más me ayudó fue la diversidad del plan — casi no tuve restricciones.&rdquo;</blockquote>
-          <cite>— Jesús S. · recomposición corporal · 6 meses</cite>
-        </div>
-        <div class="testi-card reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame">
-              <img src="img/testimonio-maria-antes.webp" width="360" height="479" alt="María, antes" loading="lazy">
-              <span class="foto-label">Antes</span>
-            </div>
-            <div class="foto-frame">
-              <img src="img/testimonio-maria-despues.webp" width="360" height="720" alt="María, después" loading="lazy">
-              <span class="foto-label">Después</span>
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;Mi objetivo era subir de peso, y con el plan de alimentación y la rutina bien establecida gané fuerza y peso de forma constante. Lo que más me sirvió fue seguir el plan tal cual estaba y no dejar de ser constante.&rdquo;</blockquote>
-          <cite>— María F. · aumento de peso y fuerza · 1 año+</cite>
-        </div>
-        <div class="testi-card testi-card-single reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame foto-frame-wide">
-              <img src="img/testimonio-heriberto.webp" width="360" height="684" alt="Heriberto" loading="lazy">
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;Ya había intentado bajar de peso antes y perdí músculo en el proceso. Esta vez fue distinto: bajé de 97 kg a casi 84 kg y mi composición corporal cambió por completo. La disciplina de seguir entrenando y con la dieta hizo que sí estuviera pasando.&rdquo;</blockquote>
-          <cite>— Heriberto R. · pérdida de peso y recomposición · 1 año+</cite>
-        </div>
-        <div class="testi-card reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame">
-              <img src="img/testimonio-andriy-antes.webp" width="360" height="404" alt="Andriy, antes" loading="lazy">
-              <span class="foto-label">Antes</span>
-            </div>
-            <div class="foto-frame">
-              <img src="img/testimonio-andriy-despues.webp" width="360" height="404" alt="Andriy, después" loading="lazy">
-              <span class="foto-label">Después</span>
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;Cuando empezamos a trabajar juntos sentí el cambio muy diferente — vi cómo mi espalda y pecho habían crecido de una manera que me sorprendió. Lo que más me sirvió fue creer en que sí podía lograrlo y confiar en cada parte del proceso.&rdquo;</blockquote>
-          <cite>— Andriy Erthal · aumento de masa muscular · 1 año+</cite>
-        </div>
-        <div class="testi-card reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame">
-              <img src="img/testimonio-mr-antes.webp" width="500" height="574" alt="MR, antes" loading="lazy">
-              <span class="foto-label">Antes</span>
-            </div>
-            <div class="foto-frame">
-              <img src="img/testimonio-mr-despues.webp" width="500" height="671" alt="MR, después" loading="lazy">
-              <span class="foto-label">Después</span>
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;Mi objetivo era mejorar mi movilidad para no tener tanta artritis. Disminuyó el dolor de rodillas, tengo más energía, duermo mejor y gané masa muscular. Lo que más me sirvió fue aprender a comer y a escuchar mi cuerpo; hoy me siento mucho más fuerte y segura.&rdquo;</blockquote>
-          <cite>— MR · movilidad y salud articular · 1 año+</cite>
-        </div>
-        <div class="testi-card testi-card-single reveal">
-          <div class="testi-fotos">
-            <div class="foto-frame foto-frame-wide">
-              <img src="img/testimonio-drabek.webp" width="500" height="1111" alt="Drabek" loading="lazy">
-            </div>
-          </div>
-          <p class="stars">★★★★★</p>
-          <blockquote>&ldquo;Mi objetivo era bajar de peso y mantener mi estética corporal con volumen muscular. Gané más masa muscular y sigo trabajando en bajar grasa corporal. Lo que más me sirvió fue el entrenamiento enfocado en mis objetivos y un plan diseñado para bajar el índice de masa corporal en zonas específicas.&rdquo;</blockquote>
-          <cite>— Drabek · luchador profesional · 1 año+</cite>
-        </div>
+      <div class="inicio-foto">
+        <img class="foto" src="img/midiendo.webp" width="640" height="381" alt="Azael toma medidas del brazo de una paciente con un antropómetro" fetchpriority="high">
+        <p class="firma"><strong>Azael López Corbella</strong>Nutriólogo, maestro en Nutrición Deportiva, antropometrista ISAK y entrenador NASM.</p>
+        <div class="telefono"><img src="img/app-hoy.webp" width="780" height="1688" alt="Pantalla Hoy de la app: entrenamiento del día, calorías y macros"></div>
       </div>
     </div>
   </section>
 
-  <section class="section-pad" id="metodo">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <p class="badge">Método</p>
-        <h2>Tres pilares, un mismo método</h2>
-        <p>No es solo levantar más peso ni solo comer &ldquo;sano&rdquo; — es que ambos trabajen juntos, medibles y sostenibles en el tiempo.</p>
+  <!-- 2. ¿Funciona? -->
+  <section class="resultados" id="resultados">
+    <div class="ancho">
+      <div class="titulo">
+        <h2>Resultados reales</h2>
+        <p>Elige un objetivo y mira a quienes ya pasaron por ahí.</p>
       </div>
-      <div class="pilares">
-        <div class="pilar reveal">
-          <div class="pilar-num">01</div>
-          <h3>Nutrición con propósito</h3>
-          <p>Planes de alimentación ajustados a tu rutina real, tus horarios y tus gustos — no una dieta genérica de plantilla.</p>
-        </div>
-        <div class="pilar reveal">
-          <div class="pilar-num">02</div>
-          <h3>Hipertrofia inteligente</h3>
-          <p>Entrenamiento progresivo enfocado en ganancia de masa muscular real, con seguimiento técnico continuo.</p>
-        </div>
-        <div class="pilar reveal">
-          <div class="pilar-num">03</div>
-          <h3>Rendimiento deportivo</h3>
-          <p>Periodización específica para tu disciplina, pensada para que rindas mejor, no solo para verte bien.</p>
-        </div>
+      <div class="filtros" role="group" aria-label="Filtrar por objetivo" id="filtros">
+        <button aria-pressed="true" data-f="">Todos</button>
+        <button aria-pressed="false" data-f="peso">Bajar de peso</button>
+        <button aria-pressed="false" data-f="musculo">Ganar músculo</button>
+        <button aria-pressed="false" data-f="recomposicion">Recomposición</button>
+        <button aria-pressed="false" data-f="salud">Salud y movilidad</button>
+        <button aria-pressed="false" data-f="deporte">Deporte</button>
       </div>
+    </div>
+    <div class="carril" id="casos" tabindex="0" role="region" aria-label="Casos de clientes">
+      <article data-o="musculo">
+        <div class="par"><img src="img/testimonio-andriy-antes.webp" width="360" height="404" alt="Andriy, antes" loading="lazy"><img src="img/testimonio-andriy-despues.webp" width="360" height="404" alt="Andriy, después" loading="lazy"></div>
+        <blockquote>Cuando empezamos a trabajar juntos sentí el cambio muy diferente: vi cómo mi espalda y pecho habían crecido de una manera que me sorprendió. Lo que más me sirvió fue creer en que sí podía lograrlo y confiar en cada parte del proceso.</blockquote>
+        <h3>Andriy E.</h3><p>Aumento de masa muscular, más de 1 año</p>
+      </article>
+      <article data-o="peso">
+        <div class="par" data-l><img src="img/testimonio-edith-antes.webp" width="360" height="525" alt="Edith, antes" loading="lazy" style="object-position:50% 30%"><img src="img/testimonio-edith-despues.webp" width="360" height="639" alt="Edith, después" loading="lazy" style="object-position:50% 45%"></div>
+        <blockquote>No solo bajé de peso: volví a talla M, una talla que no usaba desde hacía 8 años. Recuperé una seguridad en mí misma que no esperaba encontrar en el proceso.</blockquote>
+        <h3>Edith F.</h3><p>Pérdida de peso y hábitos, más de 1 año</p>
+      </article>
+      <article data-o="recomposicion">
+        <div class="par" data-l><img src="img/testimonio-jesus-antes.webp" width="360" height="479" alt="Jesús, antes" loading="lazy" style="object-position:50% 20%"><img src="img/testimonio-jesus-despues.webp" width="360" height="365" alt="Jesús, después" loading="lazy" style="object-position:48% 50%"></div>
+        <blockquote>Mi objetivo era recomposición corporal, y eso fue justo lo que pasó: el músculo se quedó y la grasa se fue. Lo que más me ayudó fue la diversidad del plan, casi no tuve restricciones.</blockquote>
+        <h3>Jesús S.</h3><p>Recomposición corporal, 6 meses</p>
+      </article>
+      <article data-o="">
+        <div class="par" data-l><img src="img/testimonio-iracema-antes.webp" width="360" height="768" alt="Iracema, antes" loading="lazy" style="object-position:50% 12%"><img src="img/testimonio-iracema-despues.webp" width="360" height="752" alt="Iracema, después" loading="lazy" style="object-position:50% 40%"></div>
+        <blockquote>Empecé sin plan de alimentación, solo con una rutina básica. Cuando sumamos la nutrición, todo cambió. Fue un cambio físico radical, y hoy no dejo el gym ni lo voy a dejar.</blockquote>
+        <h3>Iracema E.</h3><p>Nutrición y entrenamiento, 1 año</p>
+      </article>
+      <article data-o="peso recomposicion">
+        <div class="par uno"><img src="img/testimonio-heriberto.webp" width="360" height="684" alt="Heriberto en el gimnasio" loading="lazy" style="object-position:50% 8%"><div class="dato"><b>De 97 a casi 84 kg</b>y otra composición corporal</div></div>
+        <blockquote>Ya había intentado bajar de peso antes y perdí músculo en el proceso. Esta vez fue distinto: bajé de 97 kg a casi 84 kg y mi composición corporal cambió por completo. La disciplina de seguir entrenando y con la dieta hizo que sí estuviera pasando.</blockquote>
+        <h3>Heriberto R.</h3><p>Pérdida de peso y recomposición, más de 1 año</p>
+      </article>
+      <article data-o="musculo">
+        <div class="par" data-l><img src="img/testimonio-maria-antes.webp" width="360" height="479" alt="María, antes" loading="lazy" style="object-position:50% 60%"><img src="img/testimonio-maria-despues.webp" width="360" height="720" alt="María, después" loading="lazy" style="object-position:50% 0%"></div>
+        <blockquote>Mi objetivo era subir de peso, y con el plan de alimentación y la rutina bien establecida gané fuerza y peso de forma constante. Lo que más me sirvió fue seguir el plan tal cual estaba y no dejar de ser constante.</blockquote>
+        <h3>María F.</h3><p>Aumento de peso y fuerza, más de 1 año</p>
+      </article>
+      <article data-o="salud">
+        <div class="par" data-l><img src="img/testimonio-mr-antes.webp" width="500" height="574" alt="MR, antes" loading="lazy"><img src="img/testimonio-mr-despues.webp" width="500" height="671" alt="MR, después" loading="lazy" style="object-position:60% 30%"></div>
+        <blockquote>Mi objetivo era mejorar mi movilidad para no tener tanta artritis. Disminuyó el dolor de rodillas, tengo más energía, duermo mejor y gané masa muscular. Lo que más me sirvió fue aprender a comer y a escuchar mi cuerpo; hoy me siento mucho más fuerte y segura.</blockquote>
+        <h3>MR</h3><p>Movilidad y salud articular, más de 1 año</p>
+      </article>
+      <article data-o="deporte">
+        <div class="par uno"><img src="img/testimonio-drabek.webp" width="500" height="1111" alt="Drabek con su máscara y equipo de lucha" loading="lazy" style="object-position:50% 0%"><div class="dato"><b>Luchador profesional</b>con más masa muscular</div></div>
+        <blockquote>Mi objetivo era bajar de peso y mantener mi estética corporal con volumen muscular. Gané más masa muscular y sigo trabajando en bajar grasa corporal.</blockquote>
+        <h3>Drabek</h3><p>Lucha libre profesional, más de 1 año</p>
+      </article>
+    </div>
+    <div class="ancho pie-carril">
+      <p>Son casos individuales. Tu avance depende de tu punto de partida y de tu constancia.</p>
+      <div class="flechas"><button aria-label="Casos anteriores" data-m="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.500 6.500"/></svg></button><button aria-label="Más casos" data-m="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 5.500 16 12l-6.500 6.500"/></svg></button></div>
     </div>
   </section>
 
-  <section class="section-pad dark-section" id="sobre-mi">
-    <div class="wrap sobre-grid">
-      <div class="sobre-photo reveal">
-        <img src="img/sobre-mi.webp" width="640" height="764" alt="Azael López Corbella" loading="lazy">
-      </div>
-      <div class="reveal">
-        <p class="badge on-dark">Sobre mí</p>
-        <h2>Soy Azael López Corbella y trabajo los dos pilares que casi nunca se hablan entre sí.</h2>
-        <p>La nutrición y el entrenamiento suelen ir por caminos separados: un nutriólogo te da un plan que no cabe en tu semana de gimnasio, y un entrenador te pide un rendimiento que tu comida no sostiene. Corbella Balance existe para cerrar esa brecha.</p>
-        <p>Soy licenciado en Nutrición y maestro en Nutrición Deportiva, antropometrista ISAK y entrenador certificado por NASM. Trabajo con mediciones reales, revisiones cada dos semanas y ajustes que respetan tus horarios, tu presupuesto y lo que de verdad te gusta comer.</p>
-        <div class="credentials">
-          <span>Lic. Nutrición UNIVA</span>
-          <span>Mtría. Nutrición Deportiva UVM</span>
-          <span>ISAK Nivel 1</span>
-          <span>NASM</span>
-        </div>
-        <a class="link-arrow" href="https://instagram.com/corbella_balance" target="_blank" rel="noopener">Más sobre mí en Instagram →</a>
-      </div>
+  <!-- 3. ¿Cómo es trabajar conmigo? -->
+  <section class="pasos" id="como-funciona">
+    <div class="ancho">
+      <div class="titulo"><h2>Cómo funciona</h2></div>
+      <ol>
+        <li><h3>Hacemos tu evaluación</h3><p>Vemos tu objetivo, tus horarios y tu punto de partida, todo en línea.</p></li>
+        <li><h3>Armo tu plan</h3><p>Comida y entrenamiento juntos, para ganar músculo, bajar grasa o rendir en tu deporte. Con tu presupuesto y lo que te gusta comer.</p></li>
+        <li><h3>Lo sigues en la app</h3><p>Ahí están tus comidas y tus sesiones, y ahí mismo registras lo que hiciste.</p></li>
+        <li><h3>Reviso y ajusto</h3><p>Cada dos semanas veo tu avance y cambio lo que haga falta. Si tienes una duda, me escribes.</p></li>
+      </ol>
     </div>
   </section>
 
-  <section class="section-pad" id="app">
-    <div class="wrap app-grid">
-      <div class="reveal">
-        <p class="badge">App</p>
-        <h2>Tu plan, en tu bolsillo</h2>
-        <p class="lede">Nutrición, entrenamiento y seguimiento conmigo, todo en un solo lugar. Sin apps genéricas ni hojas de cálculo sueltas.</p>
-        <ul class="app-features">
-          <li>Tu plan de alimentación y macros del día</li>
-          <li>Tus rutinas de entrenamiento y progreso</li>
-          <li>Chat directo conmigo para dudas y ajustes</li>
-        </ul>
-        <div class="hero-actions">
-          <a class="btn btn-solid" href="https://corbellanutricion.github.io/APP-CORBELLA-BALANCE-/" target="_blank" rel="noopener">Abrir la app →</a>
-        </div>
-        <p class="app-note">Funciona como app instalable en Android y iPhone desde el navegador · Próximamente en Google Play</p>
-      </div>
-      <div class="app-icon-wrap reveal">
-        <img src="img/app-icon.webp" width="200" height="200" alt="Ícono de la app Corbella Balance" loading="lazy">
+  <!-- 4. ¿Qué recibo? -->
+  <section class="programa" id="programa">
+    <div class="ancho">
+      <div class="titulo">
+        <h2>Así se ve tu programa</h2>
+        <p>Todo vive en una sola app, hecha para mis clientes. Aquí la ves con datos de ejemplo. Toca una pantalla para verla en grande.</p>
       </div>
     </div>
-  </section>
-
-  <section class="section-pad programas-section" id="programas">
-    <div class="wrap">
-      <div class="section-head center reveal">
-        <p class="badge">Programas</p>
-        <h2>Programas de transformación</h2>
-        <p>Acompañamiento completo por 3, 6 o 12 meses. Nutrición y entrenamiento en un solo plan.</p>
-      </div>
-      <div class="programas">
-        <div class="programa reveal">
-          <div class="numeral">III</div>
-          <p class="tag">Programa · 3 meses</p>
-          <h3>Programa Elite 3 Meses</h3>
-          <p class="desc">Un trimestre completo de nutrición y entrenamiento. El punto de partida para ver cambios reales y medibles.</p>
-          <div class="programa-footer">
-            <span class="price">MXN $5,000</span>
-            <a class="btn btn-outline" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20me%20interesa%20el%20Programa%20Elite%203%20Meses." target="_blank" rel="noopener">Empezar</a>
-          </div>
-        </div>
-        <div class="programa featured reveal">
-          <span class="popular-badge">Más elegido</span>
-          <div class="numeral">VI</div>
-          <p class="tag">Programa · 6 meses</p>
-          <h3>Programa Elite 6 Meses</h3>
-          <p class="desc">Dos trimestres encadenados: construcción y consolidación. Aquí es donde el cambio deja de ser temporal.</p>
-          <div class="programa-footer">
-            <span class="price">MXN $8,990</span>
-            <a class="btn btn-solid" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20me%20interesa%20el%20Programa%20Elite%206%20Meses." target="_blank" rel="noopener">Empezar</a>
-          </div>
-        </div>
-        <div class="programa reveal">
-          <div class="numeral">XII</div>
-          <p class="tag">Programa · 12 meses</p>
-          <h3>Programa Elite 12 Meses</h3>
-          <p class="desc">Un año de acompañamiento por temporadas. El mejor precio por mes y el resultado más sostenible.</p>
-          <div class="programa-footer">
-            <span class="price">MXN $14,990</span>
-            <a class="btn btn-outline" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20me%20interesa%20el%20Programa%20Elite%2012%20Meses." target="_blank" rel="noopener">Empezar</a>
-          </div>
-        </div>
-      </div>
+    <div class="carril telefonos" tabindex="0" role="region" aria-label="Pantallas de la app">
+      <figure><button type="button" class="telefono" aria-label="Ver en grande: Tu rutina"><img src="img/app-rutina.webp" width="780" height="1688" alt="Rutina de la semana 5 con las sesiones y sus ejercicios" loading="lazy"></button><figcaption><h3>Tu rutina</h3><p>Cada sesión con sus ejercicios, series, repeticiones y descansos.</p></figcaption></figure>
+      <figure><button type="button" class="telefono" aria-label="Ver en grande: Tu sesión"><img src="img/app-sesion.webp" width="780" height="1688" alt="Sesión en curso con peso, repeticiones y series marcadas" loading="lazy"></button><figcaption><h3>Tu sesión</h3><p>Registras serie por serie. El peso de la última vez ya viene puesto.</p></figcaption></figure>
+      <figure><button type="button" class="telefono" aria-label="Ver en grande: Tus comidas"><img src="img/app-comidas.webp" width="780" height="1688" alt="Comidas del día con foto y cantidades en gramos" loading="lazy"></button><figcaption><h3>Tus comidas</h3><p>Menús con foto, cantidades en gramos y lista del súper.</p></figcaption></figure>
+      <figure><button type="button" class="telefono" aria-label="Ver en grande: Tu avance"><img src="img/app-avance.webp" width="780" height="1688" alt="Gráfica de peso y promedio semanal" loading="lazy"></button><figcaption><h3>Tu avance</h3><p>Peso, medidas, fotos y sesiones en un solo lugar.</p></figcaption></figure>
+      <figure><button type="button" class="telefono" aria-label="Ver en grande: Hablas conmigo"><img src="img/app-mensajes.webp" width="780" height="1688" alt="Mensajes entre la clienta y su coach" loading="lazy"></button><figcaption><h3>Hablas conmigo</h3><p>Dudas y cambios por mensaje, sin salir de la app.</p></figcaption></figure>
     </div>
+    <p class="ancho nota">Se instala desde el navegador, en Android y iPhone.</p>
+    <dialog id="grande" aria-label="Pantalla de la app en grande"><img alt="" width="780" height="1688"><button type="button" class="boton chico">Cerrar</button></dialog>
   </section>
 
-  <section class="section-pad" id="asesorias">
-    <div class="wrap">
-      <div class="section-head center reveal">
-        <p class="badge">Asesorías</p>
-        <h2>¿Buscas algo más puntual?</h2>
-        <p>Los Programas Elite incluyen revisiones y ajustes durante todo el periodo. Si solo necesitas una mitad, o una guía sin acompañamiento continuo, así son las Asesorías trimestrales.</p>
+  <!-- 5. ¿Cuánto cuesta? -->
+  <section class="planes" id="planes">
+    <div class="ancho">
+      <div class="titulo">
+        <h2>Elige tu plan</h2>
+        <p>Primero, qué necesitas. Después, cuánto tiempo te acompaño.</p>
       </div>
-      <div class="asesorias-grid">
-        <div class="asesoria reveal">
-          <p class="tag">Plan Base</p>
-          <span class="seguimiento-tag sin">Sin seguimiento</span>
-          <h3>Base</h3>
-          <div class="price-row"><span class="price-num">$1,500</span><span class="price-per">/ trimestre</span></div>
-          <p class="desc">Nutrición y entrenamiento juntos, entrega única. Ideal si ya tienes experiencia y solo necesitas la ruta clara.</p>
-          <ul class="features">
-            <li>Evaluación inicial básica</li>
-            <li>Plan de alimentación personalizado</li>
-            <li>Programa de entrenamiento personalizado</li>
-            <li>Entrega única, sin ajustes durante el trimestre</li>
+
+      <div class="completo">
+        <div class="que">
+          <h3>Nutrición y entrenamiento</h3>
+          <p class="nombre">Programa Elite</p>
+          <p>Acompañamiento completo por 3, 6 o 12 meses, en un solo plan.</p>
+          <ul>
+            <li>Plan de alimentación a tus horarios y tus gustos</li>
+            <li>Programa de entrenamiento progresivo</li>
+            <li>Revisiones y ajustes durante todo el periodo</li>
+            <li>Tus comidas, tus rutinas y tu progreso en la app</li>
+            <li>Chat directo conmigo para dudas y ajustes</li>
           </ul>
-          <div class="asesoria-footer">
-            <a class="btn btn-outline" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20me%20interesa%20el%20Plan%20Base." target="_blank" rel="noopener">Empezar</a>
-          </div>
         </div>
-        <div class="asesoria reveal">
-          <p class="tag">Plan Bronze · Solo nutrición</p>
-          <span class="seguimiento-tag con">Con seguimiento</span>
-          <h3>Bronze</h3>
-          <div class="price-row"><span class="price-num">$2,500</span><span class="price-per">/ trimestre</span></div>
-          <p class="desc">Solo nutrición. Para quien ya tiene su entrenamiento resuelto y necesita ordenar la comida.</p>
-          <ul class="features">
-            <li>Evaluación antropométrica ISAK</li>
-            <li>Plan de alimentación personalizado</li>
-            <li>Guía de porciones y compras</li>
-            <li>Ajustes durante los 3 meses</li>
-            <li>Seguimiento por WhatsApp</li>
-          </ul>
-          <div class="asesoria-footer">
-            <a class="btn btn-outline" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20me%20interesa%20el%20Plan%20Bronze%20(solo%20nutrici%C3%B3n)." target="_blank" rel="noopener">Empezar</a>
-          </div>
-        </div>
-        <div class="asesoria reveal">
-          <p class="tag">Plan Silver · Solo entrenamiento</p>
-          <span class="seguimiento-tag con">Con seguimiento</span>
-          <h3>Silver</h3>
-          <div class="price-row"><span class="price-num">$2,500</span><span class="price-per">/ trimestre</span></div>
-          <p class="desc">Solo entrenamiento. Programación progresiva para el gimnasio que ya tienes disponible.</p>
-          <ul class="features">
-            <li>Evaluación inicial de fuerza</li>
-            <li>Programa de entrenamiento por bloques</li>
-            <li>Revisión de técnica por video</li>
-            <li>Ajustes de carga durante los 3 meses</li>
-            <li>Seguimiento por WhatsApp</li>
-          </ul>
-          <div class="asesoria-footer">
-            <a class="btn btn-outline" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20me%20interesa%20el%20Plan%20Silver%20(solo%20entrenamiento)." target="_blank" rel="noopener">Empezar</a>
-          </div>
-        </div>
+        <fieldset class="tiempo" id="tiempo">
+          <legend>¿Cuánto tiempo?</legend>
+          <label><input type="radio" name="meses" value="3 meses"><span><b>3 meses</b><small>El punto de partida para ver cambios medibles</small></span><span class="precio"><b>$5,000</b></span></label>
+          <label><input type="radio" name="meses" value="6 meses" checked><span><b>6 meses</b><small class="destaca">El más elegido</small></span><span class="precio"><b>$8,990</b></span></label>
+          <label><input type="radio" name="meses" value="12 meses"><span><b>12 meses</b><small>El mejor precio por mes</small></span><span class="precio"><b>$14,990</b></span></label>
+          <a class="boton" id="botonCompleto" href="#agenda" data-plan="completo">Empezar con 6 meses</a>
+        </fieldset>
+      </div>
+
+      <h3 class="puntual">¿Buscas algo más puntual?</h3>
+      <div class="otros">
+        <article>
+          <h4>Solo nutrición</h4><p class="nombre">Plan Bronze</p>
+          <p class="cuesta"><b>$2,500</b> por trimestre</p>
+          <p>Ya tienes tu entrenamiento resuelto y necesitas ordenar la comida.</p>
+          <details open><summary>Qué incluye</summary><ul><li>Evaluación inicial</li><li>Plan de alimentación personalizado</li><li>Guía de porciones y compras</li><li>Ajustes durante los 3 meses</li><li>Seguimiento por WhatsApp</li></ul></details>
+          <a class="enlace" href="#agenda" data-plan="nutricion">Quiero este</a>
+        </article>
+        <article>
+          <h4>Solo entrenamiento</h4><p class="nombre">Plan Silver</p>
+          <p class="cuesta"><b>$2,500</b> por trimestre</p>
+          <p>Programación progresiva para el gimnasio que ya tienes disponible.</p>
+          <details open><summary>Qué incluye</summary><ul><li>Evaluación inicial de fuerza</li><li>Programa de entrenamiento por bloques</li><li>Revisión de técnica por video</li><li>Ajustes de carga durante los 3 meses</li><li>Seguimiento por WhatsApp</li></ul></details>
+          <a class="enlace" href="#agenda" data-plan="entrenamiento">Quiero este</a>
+        </article>
+        <article>
+          <h4>Sin seguimiento</h4><p class="nombre">Plan Base</p>
+          <p class="cuesta"><b>$1,500</b> por trimestre</p>
+          <p>Nutrición y entrenamiento en una sola entrega. Ideal si ya tienes experiencia.</p>
+          <details open><summary>Qué incluye</summary><ul><li>Evaluación inicial básica</li><li>Plan de alimentación personalizado</li><li>Programa de entrenamiento personalizado</li><li>Entrega única, sin ajustes en el trimestre</li></ul></details>
+          <a class="enlace" href="#agenda" data-plan="base">Quiero este</a>
+        </article>
+      </div>
+      <p class="nota">Precios en pesos mexicanos.</p>
+      <p class="nota">¿Buscas entrenamiento presencial? <a href="https://wa.me/524422037838?text=Hola%20Azael%2C%20quiero%20informaci%C3%B3n%20sobre%20entrenamiento%20presencial." target="_blank" rel="noopener">Pregunta por WhatsApp</a></p>
+    </div>
+  </section>
+
+  <!-- 6. ¿Quién eres? -->
+  <section class="yo" id="sobre-mi">
+    <div class="ancho">
+      <img src="img/sobre-mi.webp" width="640" height="764" alt="Azael López Corbella junto a su certificado de entrenador NASM" loading="lazy">
+      <div>
+        <h2>Soy Azael López Corbella</h2>
+        <p>Trabajo los dos pilares que casi nunca se hablan entre sí, la nutrición y el entrenamiento. Corbella Balance existe para cerrar esa brecha.</p>
+        <p>Reviso tu avance y ajusto tu plan respetando tus horarios, tu presupuesto y lo que de verdad te gusta comer.</p>
+        <dl>
+          <div><dt>Licenciatura en Nutrición</dt><dd>UNIVA</dd></div>
+          <div><dt>Maestría en Nutrición Deportiva</dt><dd>UVM</dd></div>
+          <div><dt>Antropometrista</dt><dd>ISAK nivel 1</dd></div>
+          <div><dt>Entrenador certificado</dt><dd>NASM</dd></div>
+        </dl>
+        <a class="enlace" href="https://instagram.com/corbella_balance" target="_blank" rel="noopener">Sígueme en Instagram</a>
       </div>
     </div>
   </section>
 
-  <section class="cta-final" id="contacto">
-    <div class="wrap reveal">
-      <h2>¿Listo para encontrar tu balance?</h2>
-      <p>Agenda una evaluación inicial y armamos juntos tu plan de nutrición y entrenamiento.</p>
-      <a class="btn btn-solid" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20quiero%20agendar%20mi%20evaluaci%C3%B3n%20inicial." target="_blank" rel="noopener">Agenda tu evaluación →</a>
+  <!-- 7. ¿Y mis dudas? -->
+  <section class="dudas" id="preguntas">
+    <div class="ancho">
+      <h2>Preguntas frecuentes</h2>
+      <div>
+        <details><summary>¿Todo es en línea?</summary><p>Sí. Tu evaluación, tu plan y tus revisiones son en línea, así que puedes empezar desde donde estés.</p></details>
+        <details><summary>¿Puedo contratar solo una parte?</summary><p>Sí. Solo nutrición o solo entrenamiento, por trimestre y con seguimiento.</p></details>
+        <details><summary>¿Qué cambia si elijo el plan sin seguimiento?</summary><p>Recibes tu alimentación y tu entrenamiento una sola vez y no hay ajustes durante el trimestre. Los demás planes sí se ajustan.</p></details>
+        <details><summary>¿Necesito descargar algo?</summary><p>No. La app se abre desde el navegador y, si quieres, la instalas en tu Android o iPhone.</p></details>
+        <details><summary>¿Cada cuánto revisas mi avance?</summary><p>Cada dos semanas. Entre revisiones puedes escribirme si algo no te está funcionando.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. ¿Qué hago ahora? -->
+  <section class="agenda" id="agenda">
+    <div class="ancho">
+      <div class="titulo">
+        <h2>Agenda tu evaluación</h2>
+        <p>Contesta dos cosas y se abre WhatsApp con tu mensaje listo. Lo puedes cambiar antes de enviarlo.</p>
+      </div>
+      <form id="preguntasRapidas">
+        <fieldset><legend>¿Cuál es tu objetivo?</legend>
+          <label><input type="radio" name="objetivo" value="bajar de peso"><span>Bajar de peso</span></label>
+          <label><input type="radio" name="objetivo" value="ganar músculo"><span>Ganar músculo</span></label>
+          <label><input type="radio" name="objetivo" value="recomposición corporal"><span>Recomposición</span></label>
+          <label><input type="radio" name="objetivo" value="salud y movilidad"><span>Salud y movilidad</span></label>
+          <label><input type="radio" name="objetivo" value="rendir más en mi deporte"><span>Rendir en mi deporte</span></label>
+        </fieldset>
+        <fieldset><legend>¿Qué plan te interesa?</legend>
+          <label><input type="radio" name="plan" value="completo"><span>Nutrición y entrenamiento</span></label>
+          <label><input type="radio" name="plan" value="nutricion"><span>Solo nutrición</span></label>
+          <label><input type="radio" name="plan" value="entrenamiento"><span>Solo entrenamiento</span></label>
+          <label><input type="radio" name="plan" value="base"><span>Sin seguimiento</span></label>
+          <label><input type="radio" name="plan" value="orientame"><span>Aún no sé</span></label>
+        </fieldset>
+        <div class="mensaje">
+          <p id="mensaje" aria-live="polite">Hola Azael, quiero agendar mi evaluación inicial.</p>
+          <a class="boton" id="enviar" href="https://wa.me/524422037838?text=Hola%20Azael%2C%20quiero%20agendar%20mi%20evaluaci%C3%B3n%20inicial." target="_blank" rel="noopener">Continuar en WhatsApp</a>
+        </div>
+      </form>
     </div>
   </section>
 
 </main>
 
 <footer>
-  <div class="wrap">
-    <div class="footer-top">
-      <div class="footer-brand">Corbella Balance</div>
-      <div class="footer-socials">
-        <a href="https://instagram.com/corbella_balance" target="_blank" rel="noopener">Instagram</a>
-        <a href="https://tiktok.com/@corbellabalance" target="_blank" rel="noopener">TikTok</a>
-        <a href="https://wa.me/524422037838" target="_blank" rel="noopener">WhatsApp</a>
-        <a href="mailto:corbella.nutricion@gmail.com">Email</a>
-      </div>
-    </div>
-    <p class="footer-bottom">© 2026 Azael López Corbella · Corbella Balance</p>
+  <div class="ancho">
+    <p><strong>Corbella Balance</strong>Nutrición y entrenamiento en línea.<br>© Azael López Corbella</p>
+    <nav aria-label="Contacto y redes">
+      <a href="https://instagram.com/corbella_balance" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://tiktok.com/@corbellabalance" target="_blank" rel="noopener">TikTok</a>
+      <a href="https://wa.me/524422037838" target="_blank" rel="noopener">WhatsApp</a>
+      <a href="mailto:corbella.nutricion@gmail.com">Correo</a>
+      <a href="https://corbellanutricion.github.io/APP-CORBELLA-BALANCE-/" target="_blank" rel="noopener">Entrar a la app</a>
+    </nav>
   </div>
 </footer>
 
-<div class="cookie-banner" id="cookieBanner" hidden>
-  <p>Usamos cookies propias y de Google Analytics para mejorar tu experiencia y entender cómo usas el sitio. Al seguir navegando, aceptas su uso.</p>
-  <button class="btn btn-solid" id="cookieAccept">Entendido</button>
+<!-- solo-produccion -->
+<div class="galletas" id="galletas" hidden>
+  <p>Usamos cookies propias y de Google Analytics para entender cómo se usa el sitio. Al seguir navegando, aceptas su uso.</p>
+  <button class="boton chico" id="galletasOk">Entendido</button>
 </div>
-
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-2GZ9KGZB1L"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
   gtag('config', 'G-2GZ9KGZB1L');
-</script>
-<script>
-  var header = document.getElementById('site-header');
-  var toggle = document.getElementById('navToggle');
-  toggle.addEventListener('click', function () {
-    var open = header.classList.toggle('open');
-    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
-  header.querySelectorAll('.nav-links a').forEach(function (a) {
-    a.addEventListener('click', function () {
-      header.classList.remove('open');
-      toggle.setAttribute('aria-expanded', 'false');
+  (function () {
+    var g = document.getElementById('galletas');
+    try { if (!localStorage.getItem('cb_cookies_ok')) g.hidden = false; } catch (e) { g.hidden = false; }
+    document.getElementById('galletasOk').addEventListener('click', function () {
+      g.hidden = true;
+      try { localStorage.setItem('cb_cookies_ok', '1'); } catch (e) {}
     });
-  });
-
-  var cookieBanner = document.getElementById('cookieBanner');
-  try {
-    if (!localStorage.getItem('cb_cookies_ok')) cookieBanner.hidden = false;
-  } catch (e) { cookieBanner.hidden = false; }
-  document.getElementById('cookieAccept').addEventListener('click', function () {
-    cookieBanner.hidden = true;
-    try { localStorage.setItem('cb_cookies_ok', '1'); } catch (e) {}
-  });
-
-  if ('IntersectionObserver' in window) {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('in');
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.15 });
-    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
-  } else {
-    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
-  }
+  })();
 </script>
+<!-- /solo-produccion -->
+<script src="pagina.js?v=2"></script>
 </body>
 </html>
